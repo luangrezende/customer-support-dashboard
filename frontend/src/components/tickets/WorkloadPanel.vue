@@ -64,18 +64,18 @@ function target(bar: Bar) {
       <li v-for="bar in bars" :key="bar.filterValue">
         <RouterLink
           :to="target(bar)"
-          class="grid grid-cols-[minmax(0,9rem)_1fr_7.5rem] items-center gap-3 rounded-md px-2 py-1.5 hover:bg-slate-50 sm:grid-cols-[minmax(0,10rem)_1fr_9rem]"
+          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-md px-2 py-1.5 hover:bg-slate-50 sm:grid-cols-[minmax(0,10rem)_1fr_10rem]"
           :class="{ 'bg-indigo-50 ring-1 ring-indigo-600 hover:bg-indigo-50': isActive(bar) }"
           :aria-current="isActive(bar) ? 'true' : undefined"
           :aria-label="`${bar.name ?? 'Unassigned'}: ${bar.open} open, ${bar.atRisk} at risk, ${bar.breached} breached`"
         >
           <AssigneeLabel :name="bar.name" />
-          <span class="flex h-2.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+          <span class="flex h-2.5 overflow-hidden rounded-full bg-slate-100 max-sm:order-last max-sm:col-span-2" aria-hidden="true">
             <span class="bg-red-700" :style="{ width: width(bar.breached) }" />
             <span class="bg-amber-300" :style="{ width: width(bar.atRisk) }" />
             <span class="bg-slate-300" :style="{ width: width(Math.max(0, bar.open - bar.atRisk - bar.breached)) }" />
           </span>
-          <span class="flex items-baseline justify-end gap-2 text-right tabular-nums" aria-hidden="true">
+          <span class="flex items-baseline justify-end gap-2 text-right whitespace-nowrap tabular-nums" aria-hidden="true">
             <span v-if="bar.breached" class="text-xs font-medium text-red-700">{{ bar.breached }} breached</span>
             <span v-if="bar.atRisk" class="text-xs font-medium text-amber-800">{{ bar.atRisk }} at risk</span>
             <span class="w-6 text-sm font-semibold text-slate-900">{{ bar.open }}</span>
