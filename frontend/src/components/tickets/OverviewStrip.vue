@@ -170,23 +170,27 @@ const TONES = { breach: 'text-breach font-medium', risk: 'text-risk font-medium'
               {{ cell.figure }}
             </span>
           </RouterLink>
-          <p class="mt-auto flex flex-wrap items-center gap-x-1.5 pt-1 text-label text-ink-subtle">
-            <template v-for="(link, index) in cell.links" :key="link.text">
-              <span v-if="index > 0" aria-hidden="true">·</span>
-              <RouterLink
-                :to="target(link.filter)"
-                :title="link.hint"
-                class="rounded-[0.25rem] tabular-nums underline-offset-2 hover:underline pointer-coarse:py-1"
-                :class="[
-                  link.tone ? TONES[link.tone] : 'text-ink-muted hover:text-ink',
-                  isActive(link.filter) && 'font-semibold text-accent underline',
-                ]"
-                :aria-current="isActive(link.filter) ? 'true' : undefined"
-              >
-                {{ link.text }}
-              </RouterLink>
-            </template>
-          </p>
+          <!-- Every link carries its own leading dot and the row is shifted left by one dot, so the clip hides
+               the dot that starts each wrapped line instead of leaving one dangling at a line end. -->
+          <div class="-mx-1 mt-auto -mb-1 overflow-hidden px-1 pt-1 pb-1">
+            <p class="-ml-4 flex flex-wrap items-center text-label text-ink-subtle">
+              <span v-for="link in cell.links" :key="link.text" class="inline-flex items-center">
+                <span class="w-4 text-center text-ink-faint" aria-hidden="true">·</span>
+                <RouterLink
+                  :to="target(link.filter)"
+                  :title="link.hint"
+                  class="rounded-[0.25rem] tabular-nums underline-offset-2 hover:underline pointer-coarse:py-1"
+                  :class="[
+                    link.tone ? TONES[link.tone] : 'text-ink-muted hover:text-ink',
+                    isActive(link.filter) && 'font-semibold text-accent underline',
+                  ]"
+                  :aria-current="isActive(link.filter) ? 'true' : undefined"
+                >
+                  {{ link.text }}
+                </RouterLink>
+              </span>
+            </p>
+          </div>
         </li>
       </ul>
     </nav>
