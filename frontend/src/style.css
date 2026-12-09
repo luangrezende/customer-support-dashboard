@@ -9,4 +9,31 @@
     outline: 2px solid var(--color-indigo-600);
     outline-offset: 2px;
   }
+
+  dialog::backdrop {
+    background-color: rgb(15 23 42 / 0.4);
+  }
+}
+
+@layer components {
+  .form-control {
+    @apply block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 sm:min-h-9;
+  }
+
+  .form-control:focus-visible {
+    @apply border-indigo-600;
+    outline-offset: 0;
+  }
+
+  .form-control[aria-invalid='true'] {
+    @apply border-red-600;
+  }
+
+  textarea.form-control {
+    @apply py-2 leading-6;
+  }
+
+  .kbd {
+    @apply inline-flex min-w-5 items-center justify-center rounded border border-slate-300 bg-slate-50 px-1 font-mono text-[11px] leading-4 font-medium text-slate-600;
+  }
 }
