@@ -1,0 +1,30 @@
+using SupportDesk.Application.Tickets.Dtos;
+using SupportDesk.Domain.Entities;
+
+namespace SupportDesk.Application.Tickets;
+
+public interface ITicketRepository
+{
+    Task<TicketSearchResult> SearchAsync(TicketQuery query, DateTime now, CancellationToken cancellationToken);
+
+    Task<TicketOverview> GetOverviewAsync(DateTime now, CancellationToken cancellationToken);
+
+    Task<Ticket?> FindAsync(int id, CancellationToken cancellationToken);
+
+    Task<Ticket?> FindWithDetailsAsync(int id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Ticket>> FindManyAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken);
+
+    // Null when the ticket does not exist, so callers can tell that apart from a ticket without comments.
+    Task<IReadOnlyList<Comment>?> GetCommentsAsync(int ticketId, CancellationToken cancellationToken);
+
+    Task<Comment?> FindCommentAsync(int ticketId, int commentId, CancellationToken cancellationToken);
+
+    void Add(Ticket ticket);
+
+    void Remove(Ticket ticket);
+
+    void Remove(Comment comment);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+}

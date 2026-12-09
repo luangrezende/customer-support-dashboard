@@ -1,0 +1,3 @@
+[*.cs]
+# The library is consumed from C# only, so VB keyword clashes (Error) do not matter.
+dotnet_diagnostic.CA1716.severity = none
