@@ -49,10 +49,12 @@ internal sealed class TestEnvironment : IDisposable
     public async Task<TicketDetail> CreateAsync(
         string title = "Cannot export report",
         TicketPriority priority = TicketPriority.Medium,
-        string? assignee = null)
+        string? assignee = null,
+        string? customerName = "Priya Nair",
+        string? customerEmail = null)
     {
         var result = await Tickets.CreateAsync(
-            new CreateTicketRequest(title, "The export spins forever.", "Priya Nair", null, priority, null, assignee),
+            new CreateTicketRequest(title, "The export spins forever.", customerName, customerEmail, priority, null, assignee),
             "Tester",
             CancellationToken.None);
 
@@ -65,8 +67,9 @@ internal sealed class TestEnvironment : IDisposable
         Optional<TicketPriority?> priority = default,
         Optional<string?> assignee = default,
         Optional<string?> title = default,
-        Optional<string?> customerName = default) =>
-        new(version, title, default, customerName, default, status, priority, default, assignee);
+        Optional<string?> customerName = default,
+        Optional<string?> customerEmail = default) =>
+        new(version, title, default, customerName, customerEmail, status, priority, default, assignee);
 
     public static Optional<T> Set<T>(T? value) => new(true, value);
 

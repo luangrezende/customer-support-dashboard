@@ -21,7 +21,21 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
         var rows = await Sort(filtered, query.Sort, query.Dir == SortDirection.Desc)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(t => new TicketListRow(t, t.Comments.Count))
+            .Select(t => new TicketListRow(
+                t.Id,
+                t.Title,
+                t.CustomerName,
+                t.CustomerEmail,
+                t.Status,
+                t.Priority,
+                t.Category,
+                t.Assignee,
+                t.CreatedAt,
+                t.UpdatedAt,
+                t.ResolvedAt,
+                t.DueAt,
+                t.Version,
+                t.Comments.Count))
             .ToListAsync(cancellationToken);
 
         return new TicketSearchResult(rows, total);
@@ -161,9 +175,13 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
             .Where(t => t.CreatedAt >= since)
             .Select(t => t.CreatedAt)
             .ToListAsync(cancellationToken);
-        var resolved = await db.Tickets.AsNoTracking()
-            .Where(t => t.ResolvedAt >= since)
-            .Select(t => t.ResolvedAt!.Value)
+
+        // Throughput comes from the history, not from ResolvedAt: reopening a ticket clears ResolvedAt, which
+        // would otherwise erase the day it was originally resolved. TicketPatcher writes these events.
+        var resolvedStatus = nameof(TicketStatus.Resolved);
+        var resolved = await db.Events.AsNoTracking()
+            .Where(e => e.Kind == TicketEventKind.Updated && e.Field == "status" && e.To == resolvedStatus && e.At >= since)
+            .Select(e => e.At)
             .ToListAsync(cancellationToken);
 
         return Enumerable.Range(0, TrendDays)

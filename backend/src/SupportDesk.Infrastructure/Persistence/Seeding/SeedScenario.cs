@@ -7,7 +7,6 @@ internal sealed record SeedScenario(
     string Title,
     string Description,
     TicketCategory Category,
-    TicketPriority Priority,
-    double AgeHours,
-    TicketStatus Status,
-    string? Assignee);
+    TicketPriority Priority);
+
+internal sealed record SeedActive(double Share, string? Assignee, bool Started = true);
