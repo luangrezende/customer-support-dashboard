@@ -1,0 +1,19 @@
+import type { SlaState, TicketCategory, TicketPriority, TicketStatus } from './ticket'
+
+export type SortField = 'createdAt' | 'updatedAt' | 'priority' | 'status' | 'dueAt'
+export type SortDirection = 'asc' | 'desc'
+
+/** Query parameters of GET /api/tickets; the list URL uses the same names. */
+export interface TicketQuery {
+  status: TicketStatus[]
+  priority: TicketPriority[]
+  category: TicketCategory[]
+  /** A team member's name, `unassigned`, or null for anyone. */
+  assignee: string | null
+  sla: SlaState[]
+  q: string
+  sort: SortField
+  dir: SortDirection
+  page: number
+  pageSize: number
+}

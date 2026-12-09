@@ -1,0 +1,125 @@
+import type { LocationQuery, LocationQueryRaw } from 'vue-router'
+import type { SortDirection, SortField, TicketQuery } from '@/types/query'
+import type { SlaState, TicketCategory, TicketPriority, TicketStatus } from '@/types/ticket'
+
+export const TICKET_STATUSES: readonly TicketStatus[] = ['Open', 'InProgress', 'Resolved', 'Closed']
+export const TICKET_PRIORITIES: readonly TicketPriority[] = ['High', 'Medium', 'Low']
+export const TICKET_CATEGORIES: readonly TicketCategory[] = [
+  'General',
+  'Billing',
+  'Technical',
+  'Account',
+  'FeatureRequest',
+]
+export const SLA_STATES: readonly SlaState[] = ['breached', 'atRisk', 'onTrack', 'met']
+export const SORT_FIELDS: readonly SortField[] = ['createdAt', 'updatedAt', 'priority', 'status', 'dueAt']
+export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100]
+export const UNASSIGNED = 'unassigned'
+
+const MAX_PAGE_SIZE = 100
+
+export const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
+  status: [],
+  priority: [],
+  category: [],
+  assignee: null,
+  sla: [],
+  q: '',
+  sort: 'createdAt',
+  dir: 'desc',
+  page: 1,
+  pageSize: 25,
+})
+
+export function createDefaultQuery(): TicketQuery {
+  return { ...DEFAULT_QUERY, status: [], priority: [], category: [], sla: [] }
+}
+
+/**
+ * Reads the list state from the URL. Anything unknown or malformed falls back to the default,
+ * so a hand-edited or stale link still renders a sensible list instead of an API error.
+ */
+export function parseTicketQuery(raw: LocationQuery): TicketQuery {
+  const pageSize = toInt(first(raw.pageSize))
+  const page = toInt(first(raw.page))
+  const assignee = first(raw.assignee)?.trim()
+
+  return {
+    status: pickAll(raw.status, TICKET_STATUSES),
+    priority: pickAll(raw.priority, TICKET_PRIORITIES),
+    category: pickAll(raw.category, TICKET_CATEGORIES),
+    sla: pickAll(raw.sla, SLA_STATES),
+    assignee: assignee ? assignee : null,
+    q: first(raw.q)?.trim() ?? '',
+    sort: pickOne(first(raw.sort), SORT_FIELDS) ?? DEFAULT_QUERY.sort,
+    dir: pickOne<SortDirection>(first(raw.dir), ['asc', 'desc']) ?? DEFAULT_QUERY.dir,
+    page: page !== null && page >= 1 ? page : DEFAULT_QUERY.page,
+    pageSize: pageSize !== null && pageSize >= 1 ? Math.min(pageSize, MAX_PAGE_SIZE) : DEFAULT_QUERY.pageSize,
+  }
+}
+
+/** Writes only what differs from the defaults, so a plain list keeps a clean URL. */
+export function serializeTicketQuery(query: TicketQuery): LocationQueryRaw {
+  const out: LocationQueryRaw = {}
+  if (query.status.length) out.status = [...query.status]
+  if (query.priority.length) out.priority = [...query.priority]
+  if (query.category.length) out.category = [...query.category]
+  if (query.sla.length) out.sla = [...query.sla]
+  if (query.assignee) out.assignee = query.assignee
+  if (query.q) out.q = query.q
+  if (query.sort !== DEFAULT_QUERY.sort) out.sort = query.sort
+  if (query.dir !== DEFAULT_QUERY.dir) out.dir = query.dir
+  if (query.page !== DEFAULT_QUERY.page) out.page = String(query.page)
+  if (query.pageSize !== DEFAULT_QUERY.pageSize) out.pageSize = String(query.pageSize)
+  return out
+}
+
+export function toSearchParams(query: TicketQuery): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(serializeTicketQuery(query))) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item != null) params.append(key, String(item))
+    }
+  }
+  return params
+}
+
+/** Stable identity for a query, used to skip refetching when nothing relevant changed. */
+export function queryKey(query: TicketQuery): string {
+  return toSearchParams(query).toString()
+}
+
+export function hasActiveFilters(query: TicketQuery): boolean {
+  return (
+    query.status.length > 0 ||
+    query.priority.length > 0 ||
+    query.category.length > 0 ||
+    query.sla.length > 0 ||
+    query.assignee !== null ||
+    query.q !== ''
+  )
+}
+
+function first(value: LocationQuery[string] | undefined): string | undefined {
+  const item = Array.isArray(value) ? value[0] : value
+  return item ?? undefined
+}
+
+function pickAll<T extends string>(value: LocationQuery[string] | undefined, allowed: readonly T[]): T[] {
+  const values = Array.isArray(value) ? value : [value]
+  const picked = new Set<T>()
+  for (const item of values) {
+    const match = pickOne(item ?? undefined, allowed)
+    if (match) picked.add(match)
+  }
+  return allowed.filter((item) => picked.has(item))
+}
+
+function pickOne<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
+  return allowed.find((item) => item === value)
+}
+
+function toInt(value: string | undefined): number | null {
+  if (value === undefined || !/^\d+$/.test(value)) return null
+  return Number(value)
+}
