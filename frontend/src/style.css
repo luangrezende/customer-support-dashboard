@@ -1,7 +1,20 @@
 @import 'tailwindcss';
 
+/*
+ * Arial stretched to Inter's metrics: while the web font loads, text takes (nearly) the same
+ * space, so the swap does not move the layout.
+ */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 107.06%;
+  ascent-override: 90.49%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter Fallback', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, monospace;
 
   --text-label: 0.75rem;

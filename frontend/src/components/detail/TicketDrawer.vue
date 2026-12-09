@@ -292,16 +292,35 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
           verbose
         />
       </div>
+      <!-- Holds the SLA band's place while loading, so the list below does not move when it appears. -->
+      <div
+        v-else-if="status === 'loading' || status === 'idle'"
+        class="mt-3 h-[3.25rem] rounded-control bg-sunken motion-safe:animate-pulse"
+        aria-hidden="true"
+      />
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <div v-if="status === 'loading' || status === 'idle'" role="status" class="space-y-6 p-5 motion-safe:animate-pulse">
+      <!-- The blocks take the heights of the loaded sections (fact rows, description, activity), so the content does not jump on arrival. -->
+      <div v-if="status === 'loading' || status === 'idle'" role="status" class="space-y-6 px-5 pt-4 pb-6 motion-safe:animate-pulse">
         <span class="sr-only">Loading ticket</span>
-        <div class="grid gap-x-8 gap-y-3 sm:grid-cols-2" aria-hidden="true">
-          <span v-for="n in 6" :key="n" class="h-6 rounded-control bg-sunken" />
+        <div class="grid gap-x-8 gap-y-0.5 sm:grid-cols-2" aria-hidden="true">
+          <div v-for="column in 2" :key="column">
+            <span v-for="row in 4" :key="row" class="flex min-h-control-sm items-center">
+              <span class="h-4 w-full rounded bg-sunken" />
+            </span>
+          </div>
         </div>
-        <span class="block h-20 rounded-control bg-sunken" aria-hidden="true" />
-        <span class="block h-32 rounded-control bg-sunken" aria-hidden="true" />
+        <div class="border-t border-line pt-5" aria-hidden="true">
+          <span class="-mt-1.5 mb-2 block h-8 w-28 rounded-control bg-sunken" />
+          <span v-for="line in 3" :key="line" class="flex h-6 items-center">
+            <span class="h-4 rounded bg-sunken" :class="line === 3 ? 'w-2/3' : 'w-full'" />
+          </span>
+        </div>
+        <div class="border-t border-line pt-5" aria-hidden="true">
+          <span class="mb-3 flex h-5 items-center"><span class="h-4 w-32 rounded bg-sunken" /></span>
+          <span class="block h-16 rounded-control bg-sunken" />
+        </div>
       </div>
 
       <StateMessage
