@@ -32,6 +32,8 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+// Unmatched routes and 405s have no body of their own; this gives them the same problem+json shape as the rest.
+app.UseStatusCodePages();
 app.UseCors(ApiServiceCollectionExtensions.CorsPolicy);
 app.UseRateLimiter();
 
@@ -42,6 +44,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference("/docs");
 }
 
+app.MapHealthChecks("/health");
 app.MapControllers();
 
 await app.RunAsync();
