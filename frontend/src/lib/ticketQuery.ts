@@ -43,11 +43,14 @@ const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
   pageSize: 25,
 })
 
-/** The "Needs attention" quick view, most urgent deadline first. */
+/**
+ * The "Needs attention" quick view, highest priority first. The API breaks ties by the nearest SLA
+ * due date and then by id, so within a priority the most urgent deadline still leads.
+ */
 export const ATTENTION_VIEW: Readonly<Pick<TicketQuery, 'attention' | 'sort' | 'dir'>> = Object.freeze({
   attention: true,
-  sort: 'dueAt',
-  dir: 'asc',
+  sort: 'priority',
+  dir: 'desc',
 })
 
 export function createDefaultQuery(): TicketQuery {
