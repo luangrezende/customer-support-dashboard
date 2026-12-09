@@ -275,12 +275,15 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
         return tickets;
     }
 
-    // Id is the final tie-breaker so pages stay stable when the sort column has duplicates.
+    // Id is the final tie-breaker so pages stay stable when the sort column has duplicates. Within one priority the
+    // nearest deadline comes first in either direction, which is the order the Needs attention view relies on.
     private static IOrderedQueryable<Ticket> Sort(IQueryable<Ticket> tickets, TicketSortField field, bool descending) =>
         field switch
         {
             TicketSortField.UpdatedAt => OrderBy(tickets, t => t.UpdatedAt, descending),
-            TicketSortField.Priority => OrderBy(tickets, t => t.Priority, descending),
+            TicketSortField.Priority => (descending ? tickets.OrderByDescending(t => t.Priority) : tickets.OrderBy(t => t.Priority))
+                .ThenBy(t => t.DueAt)
+                .ThenBy(t => t.Id),
             TicketSortField.Status => OrderBy(tickets, t => t.Status, descending),
             TicketSortField.DueAt => OrderBy(tickets, t => t.DueAt, descending),
             _ => OrderBy(tickets, t => t.CreatedAt, descending),

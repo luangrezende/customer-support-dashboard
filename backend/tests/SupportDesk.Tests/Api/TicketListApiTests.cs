@@ -60,10 +60,11 @@ public sealed class TicketListApiTests : IClassFixture<SeededApiFactory>, IAsync
     }
 
     [Fact]
-    public async Task Sorting_by_priority_follows_the_business_order_with_id_as_tie_breaker()
+    public async Task Sorting_by_priority_follows_the_business_order_with_the_nearest_deadline_first_within_a_priority()
     {
+        // T0 and T3 are both Medium; T0 is due first, so it leads in both directions.
         Assert.Equal("2,0,3,1", await ListAsync("sort=priority&dir=asc"));
-        Assert.Equal("1,3,0,2", await ListAsync("sort=priority&dir=desc"));
+        Assert.Equal("1,0,3,2", await ListAsync("sort=priority&dir=desc"));
     }
 
     [Fact]
