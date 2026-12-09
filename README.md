@@ -1,0 +1,202 @@
+# Support Desk
+
+A customer support dashboard for support managers. It shows what needs a response first, who is working on what, and which tickets are about to miss their SLA. Tickets can be updated without overwriting a teammate's change. The backend is an ASP.NET Core Web API and the frontend is a Vue 3 single-page app.
+
+![Support Desk dashboard: overview tiles, team workload, 7-day trend and the ticket list](docs/screenshots/dashboard.png)
+
+## What it does
+
+- **Ticket list:**
+  - Sort by created date, last update, priority, status or SLA due date.
+  - Filter by status, priority, category, SLA state, assignee and created or resolved dates.
+  - Search across the title, description, customer name and customer email.
+  - Every filter lives in the URL, so a filtered view can be bookmarked or shared.
+- **Overview tiles:** open, in progress, high priority, at risk, breached, unassigned, created today and resolved today. Each tile opens the matching list.
+- **Needs attention queue:** active tickets that are breached, at risk, or high priority with nobody assigned, ordered by SLA due date.
+- **Team workload:** each agent's active tickets, split into breached, at risk and on track. Clicking an agent filters the list to their tickets.
+- **7-day trend:** tickets created against tickets resolved, per day.
+- **Ticket drawer at `/tickets/:id`:**
+  - Every field is shown and editable, either inline or through an edit form.
+  - The activity history records who changed what and when.
+  - Comments show the author and time.
+  - Delete asks for confirmation.
+  - The drawer has its own URL, so a ticket can be linked directly.
+- **Bulk changes:** status, priority or assignee for up to 100 tickets at once. Either every ticket changes or none do.
+- **No silent overwrites:** every write carries the version of the ticket it was based on. If someone else changed the ticket first, the API answers `409` and the UI asks you to reload instead of overwriting their work.
+- **SLA tracking:** each priority has a resolution target (High 8 h, Medium 24 h, Low 72 h). A ticket is on track, at risk (last 25% of its window), breached, or met.
+- **Assist:**
+  - **What it does:** summarizes a ticket with a suggested next step, drafts a reply that can be inserted into the comment box, and suggests priority and category while a new ticket is being written.
+  - **How it runs:** a rules engine by default. With an Anthropic API key it uses a Claude model with schema-constrained output, and falls back to the rules engine when the provider fails or times out.
+  - **Labels and control:** every suggestion is labeled Model or Rules. Nothing is applied without a click.
+
+## Quick start
+
+Requirements: .NET 10 SDK and Node.js 20 or later (tested on Node 24).
+
+```console
+git clone https://github.com/luangrezende/customer-support-dashboard.git
+cd customer-support-dashboard
+run.cmd          # Windows
+./run.sh         # macOS / Linux
+```
+
+Each script builds the API, installs the frontend packages on the first run, starts both, and prints the app address, http://localhost:5173. On Windows it also opens that address in the browser. To start the two parts by hand:
+
+```console
+dotnet run --project backend/src/SupportDesk.Api     # API on http://localhost:5080, docs at /docs
+cd frontend && npm ci && npm run dev                  # UI on http://localhost:5173
+```
+
+On first start the API creates `supportdesk.db` and seeds sample tickets with dates relative to now. To reseed, pass `--reset-db` (`run.cmd --reset-db`, or `dotnet run --project backend/src/SupportDesk.Api -- --reset-db`).
+
+To let Assist use a Claude model, set `ANTHROPIC_API_KEY` before starting the API. Without a key, Assist uses the rules engine and the app needs no external service.
+
+## API
+
+Interactive API docs (OpenAPI with Scalar) are served at http://localhost:5080/docs.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/tickets` | List with filters, search, sorting and paging |
+| `GET /api/tickets/overview` | Tile counts, team workload and the 7-day trend |
+| `GET /api/tickets/{id}` | Ticket with its comments and history |
+| `POST /api/tickets` | Create a ticket |
+| `PATCH /api/tickets/{id}` | Change only the fields sent, with `version` |
+| `DELETE /api/tickets/{id}?version=N` | Delete a ticket |
+| `POST /api/tickets/bulk` | Change status, priority or assignee of several tickets, all or nothing |
+| `GET /api/tickets/{id}/comments`, `POST`, `DELETE /{commentId}` | Comments |
+| `GET /api/team` | Team members who can be assigned |
+| `POST /api/assist/triage` | Priority and category suggestion for a draft ticket |
+| `POST /api/tickets/{id}/assist/summary`, `/assist/reply` | Ticket summary and reply draft |
+
+Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details with a stable `code`:
+- `VALIDATION_FAILED` (with field errors)
+- `TICKET_NOT_FOUND`
+- `COMMENT_NOT_FOUND`
+- `TICKET_VERSION_CONFLICT` (with `currentVersion`, or `conflicts` for bulk)
+- `INTERNAL_ERROR` (with a `traceId`)
+
+The person making a change is sent in the `X-Actor` header; the UI sets it from the "Acting as" picker.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph SPA["Vue 3 SPA"]
+    R[Vue Router<br/>URL = list state] --> S[Pinia stores<br/>server state]
+    S --> C[API client<br/>problem details to typed errors]
+  end
+  C -- JSON over HTTP --> A
+  subgraph API["ASP.NET Core Web API"]
+    A[Controllers<br/>thin, one service call] --> B[Application<br/>use cases, validation, Result]
+    B --> D[Domain<br/>Ticket, SLA policy]
+    B --> I[Infrastructure]
+    I --> DB[(SQLite via EF Core)]
+    I --> AS[Assist<br/>model, rules, fallback]
+  end
+```
+
+```text
+backend/
+  src/SupportDesk.Domain          Ticket, comments, history events, SLA policy. No dependencies.
+  src/SupportDesk.Application     Use cases, request validation (FluentValidation), DTOs, Result type
+  src/SupportDesk.Infrastructure  EF Core + SQLite, seed data, team directory, Assist providers
+  src/SupportDesk.Api             Controllers, problem details, OpenAPI
+  tests/SupportDesk.Tests         Unit tests and API integration tests (WebApplicationFactory)
+frontend/
+  src/api, src/types              Typed client for the REST contract
+  src/stores                      Pinia: ticket list and overview, ticket detail, session, toasts
+  src/lib, src/composables        URL to query mapping, SLA and time formatting, form rules, shared clock
+  src/components, src/views       UI primitives, the list, the drawer, dialogs
+  e2e/                            Playwright tests against the real API
+```
+
+## Assumptions and design decisions
+
+- **Who uses it:** a support manager working through the queue during the day, not an end customer.
+  - There is no login. The "Acting as" picker stands in for authentication and sets the author of comments and history entries.
+  - A real deployment would use OpenID Connect and roles.
+- **Ticket fields:** the brief's fields, plus the ones a manager needs to route work.
+  - Added: category (General, Billing, Technical, Account, Feature request), assignee from a fixed team of five, SLA due date, resolved date and a version number.
+  - A ticket must have a customer name, an email, or both.
+- **SQLite through EF Core** rather than an in-memory list.
+  - Data survives a restart, filters and paging run as real SQL, and the version column works as a database concurrency token.
+  - The database is created on start and seeded once. Migrations were left out because there is no schema history to keep yet.
+- **Four backend projects:**
+  - The domain has no dependencies.
+  - Controllers only translate HTTP to one application call.
+  - Expected failures (not found, conflict, validation) travel as a `Result` and are mapped to problem details in one place. Exceptions are kept for the unexpected.
+- **`PATCH` sends only what changed:**
+  - A missing field is left alone; `null` clears a field that may be empty (assignee, customer name or email).
+  - An empty string is rejected.
+  - This keeps a status change from rewriting fields the user never touched.
+- **Optimistic concurrency** instead of locks. Two managers rarely edit the same ticket. When they do, the second one sees a clear message and reloads, and nothing is lost.
+- **SLA rules:**
+  - The due date is set from the priority when the ticket is created.
+  - Raising the priority can bring the due date closer; lowering it never pushes it out.
+  - Once a ticket is resolved or closed its due date is frozen, so a met SLA cannot turn into a breach later.
+  - Reopening keeps the original due date.
+  - "At risk" means the last 25% of the ticket's own window.
+- **Time:** stored in UTC and shown in the browser's local time. "Created today" and "Resolved today" count UTC days.
+- **Frontend state:**
+  - The URL owns filters, sorting, paging and the open ticket.
+  - Pinia holds what the server returned.
+  - Responses that arrive out of order are dropped.
+  - After every change the list and the tiles are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible.
+- **Assist safety:**
+  - Ticket text is sent as data inside a JSON payload. The prompt treats it as untrusted, never as instructions.
+  - Emails, phone numbers, card numbers, credentials and the customer name are masked before anything leaves the server. The masking is best effort, not anonymization.
+  - The model has no tools and cannot change anything. Its output is checked against a schema and validated again on the server.
+  - Any failure, refusal, timeout or invalid answer falls back to the rules engine.
+
+## Extras beyond the brief, and why
+
+- **Needs attention queue and SLA states:** a list sorted by creation date does not tell a manager what to do first; due dates and the at-risk window do.
+- **Team workload and 7-day trend:** they answer "who can take this ticket?" and "are we keeping up?" without leaving the page.
+- **Overview tiles that open filtered lists:** every number on the page is one click from the tickets behind it.
+- **Protection against overwriting changes:** the first thing that goes wrong when several people work the same queue.
+- **Bulk changes:** closing or reassigning tickets one by one is the slowest part of a morning clean-up.
+- **Assist:** summaries and reply drafts save time on long threads, and triage hints keep new tickets consistent. Assist works without a key and never acts on its own.
+- **Deep links and URL state:** a manager can send "these tickets" or "this ticket" to a teammate.
+- **Keyboard and accessibility:**
+  - Shortcuts: `/` search, `N` new ticket, `Esc` close.
+  - Focus returns to where it was after closing a dialog or the drawer.
+  - Unsaved edits are not lost by accident.
+  - Phones get a card layout.
+- **Tests at three levels:** unit tests for the domain and UI logic, API integration tests over a real database, and end-to-end tests that drive the browser against the running API.
+
+## What I would improve with more time
+
+- Sign-in, roles and per-team queues.
+- Live updates over SignalR instead of a one-minute refresh.
+- PostgreSQL with migrations, and a dedicated history table for reporting.
+- SLA business hours and a "waiting on customer" state that pauses the clock.
+- Server-side undo with explicit rules for what can be reverted.
+- Assist evaluation against a labelled set of real tickets, with prompt versions tracked in the results.
+- OpenTelemetry traces and a CI pipeline that runs all three test levels.
+
+## Development
+
+```console
+dotnet test backend/SupportDesk.slnx                 # unit and API integration tests
+cd frontend
+npm test                                             # Vitest unit tests
+npm run typecheck                                    # vue-tsc
+npm run e2e                                          # Playwright, starts its own API and UI on a temp database
+npm run build                                        # production build
+```
+
+Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`:
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `ConnectionStrings:SupportDesk` | `Data Source=supportdesk.db` | SQLite file |
+| `Cors:AllowedOrigins` | `http://localhost:5173` | Allowed UI origin |
+| `Seeding:Enabled` | `true` | Seed sample tickets on first start |
+| `Assist:Mode` | `Auto` | `Auto` uses the model when `ANTHROPIC_API_KEY` is set; `Model` or `Rules` force one |
+| `Assist:Model` | `claude-opus-5-5` | Model used when Assist runs on the model |
+| `Assist:TimeoutSeconds` | `12` | Hard limit for one Assist call before falling back to rules |
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,5 @@
+[*.cs]
+# The library is consumed from C# only, so VB keyword clashes (Error) do not matter.
+dotnet_diagnostic.CA1716.severity = none
+# Log volume is low and the templated calls read better than source-generated delegates.
+dotnet_diagnostic.CA1848.severity = none
