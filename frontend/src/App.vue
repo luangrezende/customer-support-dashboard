@@ -1,5 +1,9 @@
+<script setup lang="ts">
+import { RouterView } from 'vue-router'
+import ToastRegion from '@/components/app/ToastRegion.vue'
+</script>
+
 <template>
-  <main class="p-6">
-    <h1 class="text-xl font-semibold">Support Desk</h1>
-  </main>
+  <RouterView />
+  <ToastRegion />
 </template>
