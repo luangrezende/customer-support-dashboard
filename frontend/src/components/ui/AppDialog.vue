@@ -6,11 +6,13 @@ const {
   open,
   labelledby,
   variant = 'modal',
+  wide = false,
   keepShortcuts = false,
 } = defineProps<{
   open: boolean
   labelledby: string
   variant?: 'modal' | 'drawer'
+  wide?: boolean
   /** Let page shortcuts (j/k, n) keep working while this dialog is open. */
   keepShortcuts?: boolean
 }>()
@@ -50,7 +52,7 @@ function onClick(event: MouseEvent): void {
     :class="
       variant === 'drawer'
         ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-none sm:max-w-2xl'
-        : 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg'
+        : ['m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]', wide ? 'max-w-2xl' : 'max-w-lg']
     "
     @cancel="onCancel"
     @click="onClick"
