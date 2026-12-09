@@ -63,18 +63,40 @@ public sealed class RulesAssistantTests
     }
 
     [Fact]
-    public async Task Summary_combines_the_first_sentence_with_the_latest_comment()
+    public async Task Summary_reports_the_thread_instead_of_repeating_the_description()
     {
         var ticket = Detail(
             "The export fails. It started after the release.",
-            [new CommentView(1, 1, "Ana Souza", "We reproduced it. A fix is coming.", DateTime.UtcNow)]);
+            [
+                Comment("Priya Nair", "Any update on this?"),
+                Comment("Ana Souza", "We reproduced it. A fix is coming."),
+            ]) with { Assignee = "Ana Souza" };
 
         var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
 
-        Assert.StartsWith("The export fails.", summary.Summary, StringComparison.Ordinal);
-        Assert.Contains("Latest update from Ana Souza: We reproduced it.", summary.Summary, StringComparison.Ordinal);
-        Assert.DoesNotContain("started after", summary.Summary, StringComparison.Ordinal);
+        Assert.Equal("Priya Nair reported it; 2 messages since. Ana Souza wrote last: We reproduced it.", summary.Summary);
         Assert.Equal(AssistSource.Rules, summary.Source);
+    }
+
+    [Fact]
+    public async Task Summary_counts_customer_follow_ups_that_nobody_answered()
+    {
+        var ticket = Detail("The export fails.", [Comment("Priya Nair", "Any update?"), Comment("Priya Nair", "Still broken.")]);
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal("Priya Nair reported it and has followed up twice without an answer.", summary.Summary);
+        Assert.StartsWith("Assign an owner first. Reply to Priya, who is still waiting for a first answer.", summary.NextStep, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Summary_mentions_a_breached_sla_while_the_ticket_is_open()
+    {
+        var ticket = Detail("The export fails.", []) with { SlaState = SlaState.Breached };
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal("Priya Nair reported it and nobody has replied yet. The SLA is breached.", summary.Summary);
     }
 
     [Fact]
@@ -82,7 +104,56 @@ public sealed class RulesAssistantTests
     {
         var summary = await _assistant.SummarizeAsync(Detail("The export fails.", []), CancellationToken.None);
 
-        Assert.Contains("Assign an owner", summary.NextStep, StringComparison.Ordinal);
+        Assert.StartsWith("Assign an owner first.", summary.NextStep, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Next_step_follows_up_on_a_fix_instead_of_restarting_the_investigation()
+    {
+        var ticket = Detail(
+            "The export fails.",
+            [Comment("Ana Souza", "Engineering found the cause and a fix is being tested. I will update you as soon as it is deployed.")])
+            with { Assignee = "Ana Souza", Status = TicketStatus.InProgress };
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal("Tell Priya when the fix is deployed and ask them to confirm, then resolve the ticket.", summary.NextStep);
+    }
+
+    [Fact]
+    public async Task Next_step_answers_a_customer_who_wrote_last()
+    {
+        var ticket = Detail(
+            "The export fails.",
+            [Comment("Ana Souza", "Thanks, I can reproduce it now."), Comment("priya@example.com", "Any update on this?")])
+            with { Assignee = "Ana Souza", CustomerName = null };
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal("Answer the question in priya@example.com's latest message and say where things stand.", summary.NextStep);
+    }
+
+    [Fact]
+    public async Task Next_step_waits_for_the_customer_after_the_agent_asked_a_question()
+    {
+        var ticket = Detail("The export fails.", [Comment("Ana Souza", "Could you send the time it happened?")]) with { Assignee = "Ana Souza" };
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.StartsWith("Waiting on Priya's answer", summary.NextStep, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Confirmed, it works for me now. Thanks!", "The fix was confirmed by Priya. Close the ticket.")]
+    [InlineData("It is not fixed, the export still fails.", "Priya replied after the resolution. Read the reply, then close the ticket or reopen it.")]
+    public async Task Next_step_on_a_resolved_ticket_reads_the_customer_reply(string reply, string expected)
+    {
+        var ticket = Detail("The export fails.", [Comment("Ana Souza", "The fix is live."), Comment("Priya Nair", reply)])
+            with { Assignee = "Ana Souza", Status = TicketStatus.Resolved };
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal(expected, summary.NextStep);
     }
 
     [Fact]
@@ -99,8 +170,10 @@ public sealed class RulesAssistantTests
 
     private static TicketDetail Detail(string description, IReadOnlyList<CommentView> comments) =>
         new(
-            1001, "Export fails", description, null, null, TicketStatus.Open, TicketPriority.Medium, TicketCategory.Technical,
+            1001, "Export fails", description, "Priya Nair", "priya@example.com", TicketStatus.Open, TicketPriority.Medium, TicketCategory.Technical,
             null, DateTime.UtcNow, DateTime.UtcNow, null, DateTime.UtcNow.AddHours(24), SlaState.OnTrack, 1, comments.Count, comments, []);
+
+    private static CommentView Comment(string author, string body) => new(1, 1001, author, body, DateTime.UtcNow);
 
     [Theory]
     [InlineData(TicketCategory.Billing)]
@@ -129,32 +202,5 @@ public sealed class RulesAssistantTests
 
         Assert.Contains("We'll share your suggestion with our product team for consideration.", reply.Draft, StringComparison.Ordinal);
         Assert.DoesNotContain("recorded", reply.Draft, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Summary_does_not_quote_a_comment_that_repeats_the_description()
-    {
-        var ticket = Detail(
-            "The export fails.",
-            [new CommentView(1, 1, "Priya Nair", "The export fails. Still the same.", DateTime.UtcNow)]);
-
-        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
-
-        Assert.Equal("The export fails.", summary.Summary);
-    }
-
-    [Fact]
-    public async Task Summary_mentions_the_latest_comment_once()
-    {
-        var ticket = Detail(
-            "The export fails.",
-            [
-                new CommentView(1, 1, "Ana Souza", "We are checking.", DateTime.UtcNow),
-                new CommentView(2, 1, "Ana Souza", "A fix is coming.", DateTime.UtcNow),
-            ]);
-
-        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
-
-        Assert.Equal("The export fails. Latest update from Ana Souza: A fix is coming.", summary.Summary);
     }
 }
