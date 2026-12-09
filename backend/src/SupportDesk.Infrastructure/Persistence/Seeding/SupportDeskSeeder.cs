@@ -202,16 +202,23 @@ internal sealed class SupportDeskSeeder(SupportDeskDbContext db, TimeProvider cl
 
         var customerAuthor = customer.Name ?? customer.Email!;
         var agentReplies = SeedCatalog.AgentReplies[ticket.Category];
-        var customerLines = assignee is null ? SeedCatalog.CustomerFollowUps : SeedCatalog.CustomerReplies;
+        var resolved = ticket.Status is TicketStatus.Resolved or TicketStatus.Closed;
 
         for (var k = 0; k < count; k++)
         {
             var at = from + (until - from) * (k + 1) / (count + 1);
             var byAgent = assignee is not null && k % 2 == 0;
             var author = byAgent ? assignee! : customerAuthor;
-            var body = byAgent
-                ? agentReplies[(index + k) % agentReplies.Length]
-                : customerLines[(index + k) % customerLines.Count];
+            // Agent and customer take turns, so turn n is the agent's n-th message and the customer's answer to it.
+            var turn = k / 2;
+            var body = (byAgent, assignee) switch
+            {
+                (true, _) => agentReplies[Math.Min(turn, agentReplies.Length - 1)],
+                (false, null) => SeedCatalog.CustomerFollowUps[(index + k) % SeedCatalog.CustomerFollowUps.Count],
+                _ when resolved && k == count - 1 => SeedCatalog.CustomerConfirmsFix,
+                _ when turn == 0 => SeedCatalog.CustomerFirstAnswers[index % SeedCatalog.CustomerFirstAnswers.Count],
+                _ => SeedCatalog.CustomerLaterAnswers[index % SeedCatalog.CustomerLaterAnswers.Count],
+            };
 
             ticket.Comments.Add(new Comment { Author = author, Body = body, CreatedAt = at });
             ticket.Events.Add(Event(at, author, TicketEventKind.Commented));
