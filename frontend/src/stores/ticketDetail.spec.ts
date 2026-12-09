@@ -446,6 +446,15 @@ describe('ticket detail store', () => {
       expect(detail.commentDraft).toBe('')
     })
 
+    it('announces a posted comment through a toast', async () => {
+      const detail = useTicketDetailStore()
+      fetchMock.mockResolvedValueOnce(json(posted)).mockResolvedValueOnce(json(makeDetail({ comments: [posted] })))
+
+      await detail.addComment('Looking into it')
+
+      expect(useToastStore().toasts.at(-1)).toMatchObject({ tone: 'success', message: 'Comment posted.' })
+    })
+
     it('takes the same lock as a save and refetches the list for the new comment count', async () => {
       const detail = useTicketDetailStore()
       const response = deferred<Response>()

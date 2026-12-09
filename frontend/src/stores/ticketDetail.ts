@@ -232,6 +232,7 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
       if (session === drawerSession && confirmed.value) {
         confirmed.value = { ...confirmed.value, comments: [...confirmed.value.comments, comment] }
         commentDraft.value = ''
+        toasts.success('Comment posted.')
         syncRow()
         void fetchDetail(id, { quiet: true })
       }

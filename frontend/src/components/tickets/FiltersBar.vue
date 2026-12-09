@@ -105,9 +105,9 @@ function toggleDirection(): void {
   emit('update', { dir: props.query.dir === 'asc' ? 'desc' : 'asc' })
 }
 
+/** Esc clears the text; with nothing to clear it leaves focus where it is rather than dropping it to the page. */
 function onSearchEscape(): void {
   if (search.value) search.value = ''
-  else searchInput.value?.blur()
 }
 
 defineExpose({

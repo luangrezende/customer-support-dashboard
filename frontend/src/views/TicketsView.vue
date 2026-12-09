@@ -86,6 +86,31 @@ const filtersBar = useTemplateRef<InstanceType<typeof FiltersBar>>('filtersBar')
 // Route → store → fetch: the URL is the only writer of the list query.
 watch(query, (next) => void tickets.setQuery(next), { immediate: true })
 
+/*
+ * Screen readers hear what a filter, search, sort or page change produced. The text only changes
+ * when a load for a new query settles, so a background refresh with the same result stays silent.
+ */
+const resultsText = ref('')
+let announceNext = false
+watch(query, () => (announceNext = true))
+watch([status, total, pageCount], async ([current]) => {
+  if (current !== 'ready') return
+  const count = total.value === 0 ? 'No tickets match' : `${total.value} ${total.value === 1 ? 'ticket' : 'tickets'}`
+  const text = pageCount.value > 1 && total.value > 0 ? `${count}, page ${query.value.page} of ${pageCount.value}` : count
+  const repeat = announceNext && text === resultsText.value
+  announceNext = false
+  if (repeat) {
+    // Same words for a new query: clearing first makes the region count as changed.
+    resultsText.value = ''
+    await nextTick()
+  }
+  resultsText.value = text
+})
+
+const selectionText = computed(() =>
+  selectedCount.value === 0 ? '' : `${selectedCount.value} ${selectedCount.value === 1 ? 'ticket' : 'tickets'} selected`,
+)
+
 // A deletion or a bulk change can leave the user past the last page.
 watch([status, total, () => items.value.length], () => {
   if (status.value === 'ready' && items.value.length === 0 && query.value.page > pageCount.value) {
@@ -220,6 +245,9 @@ useKeyboardShortcuts({
 
     <main class="mx-auto max-w-[1440px] space-y-3 px-4 pt-4 pb-24 sm:px-6">
       <h1 class="sr-only">Tickets</h1>
+      <!-- Live regions are mounted from the start; one mounted together with its text is not announced. -->
+      <p class="sr-only" role="status" data-testid="results-status">{{ resultsText }}</p>
+      <p class="sr-only" role="status" data-testid="selection-status">{{ selectionText }}</p>
 
       <OverviewStrip
         :overview="overview"

@@ -32,7 +32,8 @@ const TRIGGER = 'border-white/20! bg-white/10! text-white! hover:bg-white/15! di
     aria-label="Bulk actions"
     class="fixed inset-x-3 bottom-3 z-20 grid grid-cols-[1fr_auto] items-center gap-2 rounded-panel bg-ink p-2 pl-3.5 text-white shadow-overlay sm:inset-x-auto sm:left-1/2 sm:flex sm:-translate-x-1/2"
   >
-    <p class="text-body font-medium whitespace-nowrap tabular-nums" aria-live="polite">
+    <!-- Announced by the always-mounted status region in the page; this one is mounted together with its text. -->
+    <p class="text-body font-medium whitespace-nowrap tabular-nums">
       {{ count }} {{ count === 1 ? 'ticket' : 'tickets' }} selected
     </p>
     <button
