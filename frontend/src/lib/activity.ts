@@ -55,6 +55,16 @@ function describeUpdate({ field, from, to }: TicketEvent): string {
   return `changed ${label} from ${value(from)} to ${value(to)}`
 }
 
+/** Comments carry only an author string, so the customer is recognised by the ticket's name or email. */
+export function isCustomerAuthor(
+  author: string,
+  customer: { customerName: string | null; customerEmail: string | null },
+): boolean {
+  const normalized = author.trim().toLowerCase()
+  if (!normalized) return false
+  return [customer.customerName, customer.customerEmail].some((value) => value?.trim().toLowerCase() === normalized)
+}
+
 function displayValue(field: string | null, raw: string): string {
   if (field === 'status' && raw in STATUS_META) return STATUS_META[raw as keyof typeof STATUS_META].label
   if (field === 'category' && raw in CATEGORY_LABELS) return CATEGORY_LABELS[raw as keyof typeof CATEGORY_LABELS]

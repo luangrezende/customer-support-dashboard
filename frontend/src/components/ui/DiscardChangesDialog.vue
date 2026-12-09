@@ -9,9 +9,9 @@ const emit = defineEmits<{ discard: []; keepEditing: [] }>()
   <ConfirmDialog
     :open="open"
     title="Discard changes?"
-    message="Your edits have not been saved and will be lost."
+    message="Your edits haven't been saved and will be lost."
     cancel-label="Keep editing"
-    confirm-label="Discard"
+    confirm-label="Discard changes"
     @confirm="emit('discard')"
     @cancel="emit('keepEditing')"
   />

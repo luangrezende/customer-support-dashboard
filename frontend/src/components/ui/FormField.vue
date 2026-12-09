@@ -22,12 +22,12 @@ const control = computed(() => ({
 
 <template>
   <div>
-    <label :for="id" class="mb-1 flex items-baseline justify-between text-sm font-medium text-slate-800">
+    <label :for="id" class="mb-1 flex items-baseline justify-between text-body font-medium text-ink">
       {{ label }}
-      <span v-if="optional" class="text-xs font-normal text-slate-500">Optional</span>
+      <span v-if="optional" class="text-label font-normal text-ink-subtle">Optional</span>
     </label>
     <slot :control="control" />
-    <p v-if="error" :id="errorId" class="mt-1 text-sm text-red-700">{{ error }}</p>
-    <p v-else-if="hint" :id="hintId" class="mt-1 text-xs text-slate-600">{{ hint }}</p>
+    <p v-if="error" :id="errorId" class="mt-1 text-label text-breach">{{ error }}</p>
+    <p v-else-if="hint" :id="hintId" class="mt-1 text-label text-ink-subtle">{{ hint }}</p>
   </div>
 </template>

@@ -27,6 +27,14 @@ export function usePopover(root: Ref<HTMLElement | null>, trigger: () => HTMLEle
     close(true)
   }
 
+  /** Arrows on a closed trigger open the panel instead of changing anything; a choice is only made inside it. */
+  function onTriggerKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      open.value = true
+    }
+  }
+
   watch(open, async (isOpen) => {
     if (isOpen) {
       document.addEventListener('pointerdown', onPointerDown)
@@ -39,7 +47,7 @@ export function usePopover(root: Ref<HTMLElement | null>, trigger: () => HTMLEle
   })
   onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown))
 
-  return { open, close, onFocusOut, onEscape }
+  return { open, close, onFocusOut, onEscape, onTriggerKeydown }
 }
 
 /** Arrow, Home and End movement between the focusable items of an open panel. */
@@ -61,4 +69,16 @@ export function moveFocus(panel: HTMLElement | null, event: KeyboardEvent, selec
   if (next === null) return
   event.preventDefault()
   items[next]?.focus()
+}
+
+export type PopoverPlacement = 'bottom' | 'top'
+export type PopoverAlign = 'start' | 'end'
+
+/** Position classes for a `.menu-panel` inside a `relative` root. */
+export function panelPosition(placement: PopoverPlacement = 'bottom', align: PopoverAlign = 'start'): string {
+  return [
+    'absolute',
+    placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
+    align === 'end' ? 'right-0' : 'left-0',
+  ].join(' ')
 }

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Search, X } from 'lucide-vue-next'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search } from 'lucide-vue-next'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import Chip from '@/components/ui/Chip.vue'
+import IconButton from '@/components/ui/IconButton.vue'
 import MultiSelect from '@/components/ui/MultiSelect.vue'
 import SelectMenu from '@/components/ui/SelectMenu.vue'
 import { useDebouncedRef } from '@/composables/useDebouncedRef'
@@ -117,65 +119,61 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 border-b border-slate-200 p-3 lg:flex-row lg:flex-wrap lg:items-center" role="search">
-    <div class="relative lg:w-72">
+  <div class="flex flex-col gap-2 border-b border-line p-3 lg:flex-row lg:flex-wrap lg:items-center" role="search">
+    <div class="relative lg:w-60 xl:w-96">
       <label for="ticket-search" class="sr-only">Search tickets</label>
-      <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+      <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
       <input
         id="ticket-search"
         ref="searchInput"
         v-model="search"
         type="search"
         autocomplete="off"
-        placeholder="Search tickets"
+        placeholder="Search title, description, customer or email"
         aria-keyshortcuts="/"
-        class="form-control pr-9 pl-9"
+        class="form-control pr-8 pl-8"
         @keydown.esc.prevent="onSearchEscape"
       />
       <kbd v-if="!search" class="kbd absolute top-1/2 right-2.5 -translate-y-1/2" aria-hidden="true">/</kbd>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+    <div class="flex flex-wrap items-center gap-2">
       <MultiSelect v-model="status" label="Status" :options="statusOptions" />
       <MultiSelect v-model="priority" label="Priority" :options="priorityOptions" />
       <MultiSelect v-model="category" label="Category" :options="categoryOptions" />
       <MultiSelect v-model="sla" label="SLA" :options="slaOptions" />
-
-      <SelectMenu v-model="assignee" class="col-span-2 sm:col-span-1" label="Assignee" :options="assigneeOptions" :active="query.assignee !== null" />
+      <SelectMenu
+        v-model="assignee"
+        label="Assignee"
+        filter
+        :options="assigneeOptions"
+        :active="query.assignee !== null"
+      />
     </div>
 
-    <ul v-if="dateChips.length" class="flex flex-wrap gap-2">
+    <ul v-if="dateChips.length" class="flex flex-wrap gap-2" aria-label="Date filters">
       <li v-for="chip in dateChips" :key="chip.key">
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 text-sm text-indigo-800 hover:bg-indigo-100 sm:min-h-8"
-          :aria-label="`Remove filter: ${chip.label}`"
-          @click="emit('update', { [chip.key]: null })"
-        >
+        <Chip tone="accent" removable :remove-label="`Remove filter: ${chip.label}`" @remove="emit('update', { [chip.key]: null })">
           {{ chip.label }}
-          <X class="size-3.5" aria-hidden="true" />
-        </button>
+        </Chip>
       </li>
     </ul>
 
-    <div class="flex items-center gap-2 lg:ml-auto">
-      <BaseButton v-if="filtersActive" variant="ghost" size="sm" @click="emit('clear')">
-        <FilterX class="size-4" aria-hidden="true" />
-        Clear filters
-      </BaseButton>
-      <div class="ml-auto flex items-center gap-2 text-sm text-slate-600 lg:ml-0">
-        <span aria-hidden="true">Sort by</span>
-        <SelectMenu v-model="sort" label="Sort by" :options="sortOptions" />
-      </div>
-      <BaseButton
-        size="sm"
-        class="min-w-11 sm:min-w-9"
-        :aria-label="query.dir === 'asc' ? 'Ascending, switch to descending' : 'Descending, switch to ascending'"
+    <BaseButton v-if="filtersActive" variant="ghost" size="sm" class="self-start lg:self-auto" @click="emit('clear')">
+      Clear filters
+    </BaseButton>
+
+    <div class="flex items-center gap-1.5 lg:ml-auto">
+      <span class="text-label text-ink-subtle" aria-hidden="true">Sort by</span>
+      <SelectMenu v-model="sort" label="Sort by" :options="sortOptions" align="end" />
+      <IconButton
+        variant="secondary"
+        :label="query.dir === 'asc' ? 'Ascending, switch to descending' : 'Descending, switch to ascending'"
         @click="toggleDirection"
       >
         <ArrowUpNarrowWide v-if="query.dir === 'asc'" class="size-4" aria-hidden="true" />
         <ArrowDownWideNarrow v-else class="size-4" aria-hidden="true" />
-      </BaseButton>
+      </IconButton>
     </div>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, Inbox, Plus, SearchX } from 'lucide-vue-next'
+import { CircleAlert, CircleCheck, Inbox, SearchX } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterView } from 'vue-router'
@@ -12,30 +12,69 @@ import PaginationBar from '@/components/tickets/PaginationBar.vue'
 import QueueViews from '@/components/tickets/QueueViews.vue'
 import TicketListSkeleton from '@/components/tickets/TicketListSkeleton.vue'
 import TicketCardList from '@/components/tickets/TicketCardList.vue'
+import type { RowAction } from '@/components/tickets/TicketRowMenu.vue'
 import TicketTable from '@/components/tickets/TicketTable.vue'
 import TrendChart from '@/components/tickets/TrendChart.vue'
 import WorkloadPanel from '@/components/tickets/WorkloadPanel.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
-import { useMediaQuery } from '@/composables/useMediaQuery'
+import { BREAKPOINT_LG, BREAKPOINT_SM, useMediaQuery } from '@/composables/useMediaQuery'
+import { useRefreshHold } from '@/composables/useRefreshHold'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useNow } from '@/composables/useNow'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { formatRelativeTime } from '@/lib/format'
+import { ticketNumber } from '@/lib/ticketMeta'
 import { nextSort } from '@/lib/ticketQuery'
 import { loadFailureHint } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 import { useTicketsStore } from '@/stores/tickets'
 import type { SortField } from '@/types/query'
+import type { TicketSummary } from '@/types/ticket'
 
 const tickets = useTicketsStore()
 const session = useSessionStore()
-const { items, total, status, error, selectedIds, selectedCount, bulkSaving, overview, refreshedAt, pageCount } =
-  storeToRefs(tickets)
+const {
+  items,
+  total,
+  status,
+  error,
+  selectedIds,
+  selectedCount,
+  bulkSaving,
+  overview,
+  overviewStatus,
+  refreshedAt,
+  pageCount,
+} = storeToRefs(tickets)
 const { query, openTicketId, filtersActive, updateQuery, clearFilters, openTicket } = useTicketRouting()
 const now = useNow()
-const wide = useMediaQuery('(min-width: 640px)')
+const wide = useMediaQuery(BREAKPOINT_LG)
+const smUp = useMediaQuery(BREAKPOINT_SM)
+
+// On phones Team & trend folds away above the queue; the choice survives a reload.
+const TEAM_OPEN_KEY = 'supportdesk.teamTrendOpen'
+const teamOpen = ref(readTeamOpen())
+
+function readTeamOpen(): boolean {
+  try {
+    return localStorage.getItem(TEAM_OPEN_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function onTeamToggle(event: Event): void {
+  if (smUp.value || !(event.target instanceof HTMLDetailsElement)) return
+  teamOpen.value = event.target.open
+  try {
+    localStorage.setItem(TEAM_OPEN_KEY, String(teamOpen.value))
+  } catch {
+    // Storage blocked: the panel just starts closed next time.
+  }
+}
 
 const newTicketOpen = ref(false)
 useAutoRefresh()
@@ -98,6 +137,40 @@ function onSort(field: SortField): void {
   void updateQuery(nextSort(query.value, field))
 }
 
+const pendingDelete = ref<TicketSummary | null>(null)
+const deleting = ref(false)
+useRefreshHold(() => pendingDelete.value !== null)
+
+const deleteMessage = computed(() => {
+  const ticket = pendingDelete.value
+  if (!ticket) return ''
+  const comments = ticket.commentCount
+  const extra = comments === 0 ? '' : ` and its ${comments} ${comments === 1 ? 'comment' : 'comments'}`
+  return `“${ticket.title}”${extra} will be removed. This can't be undone.`
+})
+
+function onRowAction(ticket: TicketSummary, action: RowAction): void {
+  if (action === 'open') void openTicket(ticket.id)
+  else if (action === 'edit') void openTicket(ticket.id, { edit: true })
+  else pendingDelete.value = ticket
+}
+
+async function confirmDelete(): Promise<void> {
+  const ticket = pendingDelete.value
+  if (!ticket || deleting.value) return
+  const index = items.value.findIndex((row) => row.id === ticket.id)
+  deleting.value = true
+  const removed = await tickets.remove(ticket)
+  deleting.value = false
+  pendingDelete.value = null
+  if (!removed) return
+  // The menu that opened the dialog went with its row, so focus moves to the row that took its place.
+  await nextTick()
+  const neighbour = items.value[Math.min(index, items.value.length - 1)]
+  const target = (neighbour ? titleButton(neighbour.id) : null) ?? document.getElementById('ticket-queue')
+  target?.focus()
+}
+
 function onCreated(id: number): void {
   newTicketOpen.value = false
   void openTicket(id)
@@ -123,33 +196,72 @@ useKeyboardShortcuts({
   <div class="min-h-dvh">
     <a
       href="#ticket-queue"
-      class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-indigo-700 focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-indigo-600"
+      class="sr-only z-50 rounded-control bg-surface px-3 py-2 text-body font-medium text-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-accent"
     >
       Skip to tickets
     </a>
-    <AppHeader v-model:current-user="currentUser" :people="session.people" @new-ticket="newTicketOpen = true" />
+    <AppHeader v-model:current-user="currentUser" :people="session.people" @new-ticket="newTicketOpen = true">
+      <template #status>
+        <p
+          v-if="updatedText"
+          class="mr-2 hidden items-center gap-1.5 text-label text-ink-subtle sm:flex"
+          :title="overviewStatus === 'error' ? 'The last refresh failed; these numbers may be out of date.' : undefined"
+        >
+          <span
+            class="size-1.5 rounded-full"
+            :class="overviewStatus === 'error' ? 'bg-risk-fill' : 'bg-ok'"
+            aria-hidden="true"
+          />
+          {{ updatedText }}
+          <span v-if="overviewStatus === 'error'" class="sr-only">, the last refresh failed</span>
+        </p>
+      </template>
+    </AppHeader>
 
-    <main class="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">Tickets</h1>
-          <p class="mt-0.5 text-sm text-slate-600">What needs a response, who is on it and what is about to slip.</p>
+    <main class="mx-auto max-w-[1440px] space-y-3 px-4 pt-4 pb-24 sm:px-6">
+      <h1 class="sr-only">Tickets</h1>
+
+      <OverviewStrip
+        :overview="overview"
+        :status="overviewStatus"
+        :query="query"
+        :now="now"
+        @retry="tickets.loadOverview()"
+      />
+
+      <details
+        v-if="overview || overviewStatus !== 'error'"
+        class="group max-sm:rounded-panel max-sm:border max-sm:border-line max-sm:bg-surface"
+        :open="smUp || teamOpen"
+        @toggle="onTeamToggle"
+      >
+        <summary
+          class="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-body font-semibold text-ink sm:hidden [&::-webkit-details-marker]:hidden"
+        >
+          Team &amp; trend
+          <span class="text-label font-normal text-ink-subtle group-open:hidden">Show</span>
+          <span class="hidden text-label font-normal text-ink-subtle group-open:inline">Hide</span>
+        </summary>
+        <div v-if="overview" class="grid items-stretch gap-3 max-sm:border-t max-sm:border-line max-sm:p-2 lg:grid-cols-12">
+          <WorkloadPanel class="lg:col-span-7" :rows="overview.workload" :query="query" />
+          <TrendChart class="lg:col-span-5" :points="overview.trend" />
         </div>
-        <p v-if="updatedText" class="text-xs text-slate-600">{{ updatedText }}</p>
-      </div>
-
-      <OverviewStrip :overview="overview" :query="query" :now="now" />
-
-      <div v-if="overview" class="grid items-start gap-4 lg:grid-cols-3">
-        <WorkloadPanel class="lg:col-span-2" :rows="overview.workload" :query="query" />
-        <TrendChart :points="overview.trend" />
-      </div>
+        <div v-else role="status" class="grid gap-3 max-sm:p-2 lg:grid-cols-12">
+          <span class="sr-only">Loading team and trend</span>
+          <div class="panel h-64 p-4 motion-safe:animate-pulse lg:col-span-7" aria-hidden="true">
+            <span class="block h-3 w-28 rounded bg-sunken" />
+          </div>
+          <div class="panel h-64 p-4 motion-safe:animate-pulse lg:col-span-5" aria-hidden="true">
+            <span class="block h-3 w-40 rounded bg-sunken" />
+          </div>
+        </div>
+      </details>
 
       <section
         id="ticket-queue"
         tabindex="-1"
         aria-labelledby="queue-heading"
-        class="scroll-mt-20 rounded-lg border border-slate-200 bg-white"
+        class="scroll-mt-16 rounded-panel border border-line bg-surface"
       >
         <h2 id="queue-heading" class="sr-only">Ticket queue</h2>
         <QueueViews :query="query" :attention-count="overview?.needsAttention ?? null" />
@@ -158,17 +270,8 @@ useKeyboardShortcuts({
           :query="query"
           :team="session.team"
           :filters-active="filtersActive"
-          @update="(patch, options) => updateQuery(patch, options)"
+          @update="updateQuery"
           @clear="clearFilters"
-        />
-
-        <BulkBar
-          v-if="selectedCount > 0"
-          :count="selectedCount"
-          :team="session.team"
-          :saving="bulkSaving"
-          @apply="tickets.bulkUpdate"
-          @clear="tickets.clearSelection"
         />
 
         <TicketListSkeleton v-if="showSkeleton" />
@@ -180,14 +283,15 @@ useKeyboardShortcuts({
           title="Couldn't load tickets"
           :description="loadFailureHint(error)"
         >
-          <BaseButton @click="tickets.load()">Retry</BaseButton>
+          <BaseButton @click="tickets.refresh()">Retry</BaseButton>
         </StateMessage>
 
         <StateMessage
           v-else-if="items.length === 0 && query.attention && !filtersActive"
           :icon="CircleCheck"
-          title="Nothing needs attention"
-          description="No breached, at-risk or unassigned high-priority tickets right now."
+          tone="ok"
+          title="All clear"
+          description="Nothing is breached, at risk or high priority without an owner."
         />
 
         <StateMessage
@@ -205,10 +309,7 @@ useKeyboardShortcuts({
           title="The queue is empty"
           description="New tickets show up here as soon as they are created."
         >
-          <BaseButton variant="primary" @click="newTicketOpen = true">
-            <Plus class="size-4" aria-hidden="true" />
-            New ticket
-          </BaseButton>
+          <BaseButton variant="primary" @click="newTicketOpen = true">New ticket</BaseButton>
         </StateMessage>
 
         <template v-else-if="items.length > 0">
@@ -221,10 +322,12 @@ useKeyboardShortcuts({
             :dir="query.dir"
             :now="now"
             :busy="busy"
+            :attention="query.attention"
             @open="openTicket"
             @toggle="tickets.toggleSelected"
             @toggle-all="tickets.setPageSelected"
             @sort="onSort"
+            @action="onRowAction"
           />
           <TicketCardList
             v-else
@@ -233,8 +336,10 @@ useKeyboardShortcuts({
             :open-id="openTicketId"
             :now="now"
             :busy="busy"
+            :attention="query.attention"
             @open="openTicket"
             @toggle="tickets.toggleSelected"
+            @action="onRowAction"
           />
           <PaginationBar
             :page="query.page"
@@ -248,12 +353,30 @@ useKeyboardShortcuts({
       </section>
     </main>
 
+    <BulkBar
+      v-if="selectedCount > 0"
+      :count="selectedCount"
+      :team="session.team"
+      :saving="bulkSaving"
+      @apply="tickets.bulkUpdate"
+      @clear="tickets.clearSelection"
+    />
+
     <RouterView />
     <NewTicketDialog
       :open="newTicketOpen"
       :team="session.team"
       @close="newTicketOpen = false"
       @created="onCreated"
+    />
+    <ConfirmDialog
+      :open="pendingDelete !== null"
+      :title="pendingDelete ? `Delete ticket ${ticketNumber(pendingDelete.id)}?` : ''"
+      :message="deleteMessage"
+      confirm-label="Delete ticket"
+      :busy="deleting"
+      @confirm="confirmDelete"
+      @cancel="pendingDelete = null"
     />
   </div>
 </template>

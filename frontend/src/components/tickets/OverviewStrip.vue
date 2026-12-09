@@ -1,115 +1,198 @@
 <script setup lang="ts">
+import { CircleAlert } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ATTENTION_VIEW, createDefaultQuery, queryKey, serializeTicketQuery, utcDay } from '@/lib/ticketQuery'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import { ACTIVE_STATUSES, ATTENTION_VIEW, queryKey, resetFilters, ticketsLocation, utcDay } from '@/lib/ticketQuery'
+import type { LoadStatus } from '@/stores/tickets'
 import type { TicketQuery } from '@/types/query'
 import type { TicketOverview } from '@/types/ticket'
 
 const props = defineProps<{
   overview: TicketOverview | null
+  status: LoadStatus
   query: TicketQuery
   now: number
 }>()
 
-interface Tile {
-  label: string
+const emit = defineEmits<{ retry: [] }>()
+
+interface Link {
+  /** Visible text, also the accessible name. */
+  text: string
   hint: string
-  value: (overview: TicketOverview) => number
   filter: Partial<TicketQuery>
-  /** Colours the number when it needs attention. */
-  alert?: string
+  tone?: 'breach' | 'risk'
 }
 
-const ACTIVE: Partial<TicketQuery> = { status: ['Open', 'InProgress'] }
+interface Cell {
+  label: string
+  figure: number
+  /** The figure turns red while it is above zero. */
+  urgent?: boolean
+  main: Omit<Link, 'text'>
+  links: Link[]
+}
 
-const tiles = computed<Tile[]>(() => {
+function plural(count: number, one: string, many = `${one}s`): string {
+  return count === 1 ? one : many
+}
+
+const cells = computed<Cell[]>(() => {
+  const o = props.overview
+  if (!o) return []
   const today = utcDay(props.now)
+  // The API counts a ticket once even when it is late and unowned; breached and at risk never overlap,
+  // so what is left is high priority, unassigned and still on track.
+  const highUnassigned = Math.max(0, o.needsAttention - o.breached - o.atRisk)
+  const attention: Link[] = [
+    {
+      text: `${o.breached} breached`,
+      hint: 'Past the SLA, unresolved',
+      filter: { ...ACTIVE_STATUSES, sla: ['breached'] },
+      tone: o.breached > 0 ? 'breach' : undefined,
+    },
+    {
+      text: `${o.atRisk} at risk`,
+      hint: 'Under 25% of the SLA window left',
+      filter: { sla: ['atRisk'] },
+      tone: o.atRisk > 0 ? 'risk' : undefined,
+    },
+  ]
+  if (highUnassigned > 0) {
+    attention.push({
+      text: `${highUnassigned} high unassigned`,
+      hint: 'High priority, nobody on it, still within the SLA',
+      filter: { ...ACTIVE_STATUSES, priority: ['High'], assignee: 'unassigned', sla: ['onTrack'] },
+    })
+  }
   return [
     {
       label: 'Needs attention',
-      hint: 'Breached, at risk or unowned high',
-      value: (o) => o.needsAttention,
-      filter: { ...ATTENTION_VIEW },
-      alert: 'text-red-700',
-    },
-    { label: 'Open', hint: 'Waiting for a first response', value: (o) => o.open, filter: { status: ['Open'] } },
-    { label: 'In progress', hint: 'Being worked on', value: (o) => o.inProgress, filter: { status: ['InProgress'] } },
-    {
-      label: 'High priority',
-      hint: 'Unresolved, high priority',
-      value: (o) => o.byPriority.high,
-      filter: { ...ACTIVE, priority: ['High'] },
-    },
-    {
-      label: 'At risk',
-      hint: 'Under 25% of SLA time left',
-      value: (o) => o.atRisk,
-      filter: { sla: ['atRisk'] },
-      alert: 'text-amber-700',
-    },
-    {
-      label: 'Breached',
-      hint: 'Past the SLA, unresolved',
-      value: (o) => o.breached,
-      filter: { ...ACTIVE, sla: ['breached'] },
-      alert: 'text-red-700',
+      figure: o.needsAttention,
+      urgent: true,
+      main: { hint: 'Breached, at risk or high priority with nobody on it', filter: { ...ATTENTION_VIEW } },
+      links: attention,
     },
     {
       label: 'Unassigned',
-      hint: 'Unresolved, nobody on it',
-      value: (o) => o.unassigned,
-      filter: { ...ACTIVE, assignee: 'unassigned' },
+      figure: o.unassigned,
+      main: { hint: 'Unresolved, nobody on it', filter: { ...ACTIVE_STATUSES, assignee: 'unassigned' } },
+      links: [{ text: 'Assign now', hint: 'Unresolved tickets with nobody on them', filter: { ...ACTIVE_STATUSES, assignee: 'unassigned' } }],
     },
-    { label: 'Created today', hint: 'Since 00:00 UTC', value: (o) => o.createdToday, filter: { createdFrom: today } },
-    { label: 'Resolved today', hint: 'Since 00:00 UTC', value: (o) => o.resolvedToday, filter: { resolvedFrom: today } },
+    {
+      label: 'Open backlog',
+      figure: o.open + o.inProgress,
+      main: { hint: 'Open and in progress', filter: { ...ACTIVE_STATUSES } },
+      links: [
+        { text: `${o.open} open`, hint: 'Waiting for a first response', filter: { status: ['Open'] } },
+        { text: `${o.inProgress} in progress`, hint: 'Being worked on', filter: { status: ['InProgress'] } },
+        { text: `${o.byPriority.high} high`, hint: 'Unresolved, high priority', filter: { ...ACTIVE_STATUSES, priority: ['High'] } },
+      ],
+    },
+    {
+      label: 'Resolved today',
+      figure: o.resolvedToday,
+      main: { hint: 'Resolved since 00:00 UTC', filter: { resolvedFrom: today } },
+      links: [
+        {
+          text: `${o.createdToday} new ${plural(o.createdToday, 'ticket')}`,
+          hint: 'Created since 00:00 UTC',
+          filter: { createdFrom: today },
+        },
+      ],
+    },
   ]
 })
 
-/** Tiles replace the filters but keep the user's sort and page size. */
-function withoutFilters(): TicketQuery {
-  const { sort, dir, pageSize } = props.query
-  return { ...createDefaultQuery(), sort, dir, pageSize }
-}
-
-function tileQuery(tile: Tile): TicketQuery {
-  return { ...withoutFilters(), ...tile.filter }
+function linkQuery(filter: Partial<TicketQuery>): TicketQuery {
+  return { ...resetFilters(props.query), ...filter }
 }
 
 const currentKey = computed(() => queryKey({ ...props.query, page: 1 }))
 
-function isActive(tile: Tile): boolean {
-  return queryKey(tileQuery(tile)) === currentKey.value
+function isActive(filter: Partial<TicketQuery>): boolean {
+  return queryKey(linkQuery(filter)) === currentKey.value
 }
 
-/** A second click on the active tile clears it again. */
-function target(tile: Tile) {
-  return { name: 'tickets', query: serializeTicketQuery(isActive(tile) ? withoutFilters() : tileQuery(tile)) }
+/** A second click on the active link clears it again. */
+function target(filter: Partial<TicketQuery>) {
+  return ticketsLocation(isActive(filter) ? resetFilters(props.query) : linkQuery(filter))
 }
+
+const TONES = { breach: 'text-breach font-medium', risk: 'text-risk font-medium' } as const
 </script>
 
 <template>
-  <nav aria-label="Overview">
-    <ul class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5 xl:grid-cols-9">
-      <li v-for="tile in tiles" :key="tile.label" class="w-36 shrink-0 snap-start sm:w-auto">
-        <RouterLink
-          :to="target(tile)"
-          class="flex h-full flex-col rounded-lg border bg-white px-3.5 py-3 hover:border-slate-400"
-          :class="isActive(tile) ? 'border-indigo-600 ring-1 ring-indigo-600' : 'border-slate-200'"
-          :aria-current="isActive(tile) ? 'true' : undefined"
+  <section aria-label="Summary" class="panel overflow-hidden">
+    <div v-if="!overview && status === 'error'" class="flex min-h-26 flex-wrap items-center gap-3 px-4 py-3" role="alert">
+      <CircleAlert class="size-5 text-breach" aria-hidden="true" />
+      <p class="text-body text-ink">
+        <span class="font-medium">Couldn't load the summary.</span>
+        <span class="text-ink-muted"> The queue below still works.</span>
+      </p>
+      <BaseButton size="sm" class="ml-auto" @click="emit('retry')">Retry</BaseButton>
+    </div>
+
+    <div v-else-if="!overview" role="status" class="grid grid-cols-2 gap-px bg-line lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]">
+      <span class="sr-only">Loading the summary</span>
+      <div v-for="cell in 4" :key="cell" class="h-26 bg-surface px-4 py-3" aria-hidden="true">
+        <span class="block h-3 w-24 rounded bg-sunken motion-safe:animate-pulse" />
+        <span class="mt-2.5 block h-7 w-10 rounded bg-sunken motion-safe:animate-pulse" />
+        <span class="mt-2.5 block h-3 w-36 max-w-full rounded bg-sunken motion-safe:animate-pulse" />
+      </div>
+    </div>
+
+    <nav v-else aria-label="Overview">
+      <ul class="grid grid-cols-2 gap-px bg-line lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]">
+        <li
+          v-for="cell in cells"
+          :key="cell.label"
+          class="flex min-h-26 min-w-0 flex-col px-4 py-3"
+          :class="isActive(cell.main.filter) ? 'bg-accent-soft' : 'bg-surface'"
         >
-          <span class="text-xs font-medium text-slate-600">{{ tile.label }}</span>
-          <span
-            class="mt-1 text-2xl font-semibold tabular-nums"
-            :class="overview && tile.alert && tile.value(overview) > 0 ? tile.alert : 'text-slate-900'"
+          <RouterLink
+            :to="target(cell.main.filter)"
+            :title="cell.main.hint"
+            class="group -mx-1 flex flex-col self-start rounded-control px-1"
+            :aria-current="isActive(cell.main.filter) ? 'true' : undefined"
           >
-            <template v-if="overview">{{ tile.value(overview) }}</template>
-            <span v-else class="inline-block h-7 w-8 rounded bg-slate-100 align-middle">
-              <span class="sr-only">Loading</span>
+            <span
+              class="text-label"
+              :class="cell.urgent ? 'font-semibold text-ink' : 'font-medium text-ink-muted'"
+            >
+              {{ cell.label }}
             </span>
-          </span>
-          <span class="mt-0.5 text-xs text-slate-600">{{ tile.hint }}</span>
-        </RouterLink>
-      </li>
-    </ul>
-  </nav>
+            <span
+              class="mt-1 text-figure font-semibold tabular-nums group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4"
+              :class="cell.urgent && cell.figure > 0 ? 'text-breach' : 'text-ink'"
+            >
+              {{ cell.figure }}
+            </span>
+          </RouterLink>
+          <!-- Every link carries its own leading dot and the row is shifted left by one dot, so the clip hides
+               the dot that starts each wrapped line instead of leaving one dangling at a line end. -->
+          <div class="-mx-1 mt-auto -mb-1 overflow-hidden px-1 pt-1 pb-1">
+            <p class="-ml-4 flex flex-wrap items-center text-label text-ink-subtle">
+              <span v-for="link in cell.links" :key="link.text" class="inline-flex items-center">
+                <span class="w-4 text-center text-ink-faint" aria-hidden="true">·</span>
+                <RouterLink
+                  :to="target(link.filter)"
+                  :title="link.hint"
+                  class="rounded-[0.25rem] tabular-nums underline-offset-2 hover:underline pointer-coarse:py-1"
+                  :class="[
+                    link.tone ? TONES[link.tone] : 'text-ink-muted hover:text-ink',
+                    isActive(link.filter) && 'font-semibold text-accent underline',
+                  ]"
+                  :aria-current="isActive(link.filter) ? 'true' : undefined"
+                >
+                  {{ link.text }}
+                </RouterLink>
+              </span>
+            </p>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </section>
 </template>

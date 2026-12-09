@@ -6,12 +6,15 @@ const {
   labelledby,
   variant = 'modal',
   wide = false,
+  narrow = false,
   restoreFocus = true,
 } = defineProps<{
   open: boolean
   labelledby: string
   variant?: 'modal' | 'drawer'
   wide?: boolean
+  /** Confirmations: a short question and two buttons. */
+  narrow?: boolean
   /** Off when the parent decides where focus lands (the drawer's row may be gone after a delete). */
   restoreFocus?: boolean
 }>()
@@ -29,10 +32,23 @@ function sync(): void {
   if (open && !element.open) {
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     element.showModal()
+    focusTitle(element)
   } else if (!open && element.open) {
     element.close()
     returnFocus()
   }
+}
+
+/**
+ * Landing on the title reads the dialog's name first and keeps the first button (often Close)
+ * from looking pre-selected. An explicit `autofocus` in the content still wins.
+ */
+function focusTitle(element: HTMLDialogElement): void {
+  if (element.querySelector('[autofocus]')) return
+  const title = document.getElementById(labelledby)
+  if (!title || !element.contains(title)) return
+  if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1')
+  title.focus()
 }
 
 // Runs once the dialog is closed or removed, when the page behind is no longer inert.
@@ -60,22 +76,22 @@ function onClick(event: MouseEvent): void {
   <dialog
     ref="dialog"
     :aria-labelledby="labelledby"
-    class="bg-transparent p-0 text-slate-900"
+    class="bg-transparent p-0 text-ink"
     :class="
       variant === 'drawer'
         ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-none sm:max-w-2xl'
-        : ['m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]', wide ? 'max-w-2xl' : 'max-w-lg']
+        : ['m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]', wide ? 'max-w-2xl' : narrow ? 'max-w-md' : 'max-w-lg']
     "
     @cancel="onCancel"
     @click="onClick"
   >
     <div
       v-if="open"
-      class="bg-white"
+      class="bg-surface"
       :class="
         variant === 'drawer'
-          ? 'flex h-full flex-col border-l border-slate-200 shadow-xl'
-          : 'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-slate-200 shadow-xl'
+          ? 'flex h-full flex-col border-l border-line shadow-overlay'
+          : 'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel border border-line shadow-overlay'
       "
     >
       <slot />

@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { createDefaultQuery, hasActiveFilters, parseTicketQuery, serializeTicketQuery } from '@/lib/ticketQuery'
+import { hasActiveFilters, parseTicketQuery, resetFilters, serializeTicketQuery } from '@/lib/ticketQuery'
 import type { TicketQuery } from '@/types/query'
 
 export type FilterPatch = Partial<TicketQuery>
@@ -22,12 +22,13 @@ export function useTicketRouting() {
   }
 
   function clearFilters() {
-    const { sort, dir, pageSize, attention } = query.value
-    return updateQuery({ ...createDefaultQuery(), sort, dir, pageSize, attention })
+    return updateQuery({ ...resetFilters(query.value), attention: query.value.attention })
   }
 
-  function openTicket(id: number, options: { replace?: boolean } = {}) {
-    const location = { name: 'ticket', params: { id: String(id) }, query: route.query }
+  /** `edit` asks the drawer to open its edit form; the drawer drops the key again once it has. */
+  function openTicket(id: number, options: { replace?: boolean; edit?: boolean } = {}) {
+    const query = options.edit ? { ...route.query, edit: '1' } : route.query
+    const location = { name: 'ticket', params: { id: String(id) }, query }
     return options.replace ? router.replace(location) : router.push(location)
   }
 

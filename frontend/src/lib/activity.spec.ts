@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TicketEvent } from '@/types/ticket'
-import { buildActivity, describeEvent } from './activity'
+import { buildActivity, describeEvent, isCustomerAuthor } from './activity'
 
 const event = (overrides: Partial<TicketEvent>): TicketEvent => ({
   id: 1,
@@ -39,5 +39,20 @@ describe('describeEvent', () => {
     [event({ kind: 'deleted-comment' }), 'deleted a comment'],
   ])('describes %#', (input, expected) => {
     expect(describeEvent(input)).toBe(expected)
+  })
+})
+
+describe('isCustomerAuthor', () => {
+  const customer = { customerName: 'Oliver Grant', customerEmail: 'oliver.grant@example.com' }
+
+  it('matches the customer by name or email, ignoring case and spaces', () => {
+    expect(isCustomerAuthor(' oliver grant ', customer)).toBe(true)
+    expect(isCustomerAuthor('Oliver.Grant@example.com', customer)).toBe(true)
+  })
+
+  it('treats anyone else, or a ticket without contact details, as an agent', () => {
+    expect(isCustomerAuthor('Chloe Martin', customer)).toBe(false)
+    expect(isCustomerAuthor('', { customerName: null, customerEmail: null })).toBe(false)
+    expect(isCustomerAuthor('Oliver Grant', { customerName: null, customerEmail: null })).toBe(false)
   })
 })

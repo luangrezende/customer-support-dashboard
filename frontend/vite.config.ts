@@ -3,15 +3,19 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
+// The end-to-end suite overrides both so it can run next to a dev stack on the default ports.
+const webPort = Number(process.env.WEB_PORT ?? 5173)
+const apiUrl = process.env.API_URL ?? 'http://localhost:5080'
+
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    port: 5173,
+    port: webPort,
     strictPort: true,
-    proxy: { '/api': 'http://localhost:5080' },
+    proxy: { '/api': apiUrl },
   },
   test: {
     environment: 'jsdom',

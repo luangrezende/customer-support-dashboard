@@ -51,25 +51,37 @@ public sealed partial class RulesAssistant : IAssistant
         return Task.FromResult(new TriageSuggestion(priority, category, sentiment, rationale, AssistSource.Rules));
     }
 
+    // The description sits right above the summary, so the summary reports where the conversation stands instead of
+    // repeating the problem.
     public Task<AssistSummary> SummarizeAsync(TicketDetail ticket, CancellationToken cancellationToken)
     {
-        var summary = FirstSentence(ticket.Description);
-        if (ticket.Comments.Count > 0)
-        {
-            var latest = ticket.Comments[^1];
-            var update = FirstSentence(latest.Body);
+        var reporter = ticket.CustomerName ?? ticket.CustomerEmail ?? "The customer";
+        var comments = ticket.Comments;
+        var open = ticket.Status is TicketStatus.Open or TicketStatus.InProgress;
 
-            // A customer who pastes the description into a comment would otherwise be quoted twice.
-            if (!string.Equals(update, summary, StringComparison.OrdinalIgnoreCase))
-            {
-                summary += $" Latest update from {latest.Author}: {update}";
-            }
+        var summary = comments.Count switch
+        {
+            0 => $"{reporter} reported it and nobody has replied yet.",
+            _ when !comments.Any(c => !IsCustomer(ticket, c.Author)) =>
+                $"{reporter} reported it and has followed up {Times(comments.Count)} without an answer.",
+            _ => $"{reporter} reported it; {Count(comments.Count, "message")} since.",
+        };
+
+        if (comments.Count > 0 && comments.Any(c => !IsCustomer(ticket, c.Author)))
+        {
+            var latest = comments[^1];
+            summary += $" {latest.Author} wrote last: {FirstSentence(latest.Body)}";
+        }
+
+        if (open && ticket.SlaState is SlaState.Breached or SlaState.AtRisk)
+        {
+            summary += ticket.SlaState == SlaState.Breached ? " The SLA is breached." : " The SLA is at risk.";
         }
 
         var nextStep = NextStep(ticket);
-        if (ticket.Status is TicketStatus.Open or TicketStatus.InProgress && ticket.Assignee is null)
+        if (open && ticket.Assignee is null)
         {
-            nextStep += " Assign an owner first.";
+            nextStep = $"Assign an owner first. {nextStep}";
         }
 
         return Task.FromResult(new AssistSummary(summary, nextStep, AssistSource.Rules));
@@ -124,18 +136,71 @@ public sealed partial class RulesAssistant : IAssistant
         return (TicketCategory.General, []);
     }
 
-    private static string NextStep(TicketDetail ticket) => ticket.Status switch
+    // Reads the thread the way an agent would: who wrote last, and what the last agent message promised or asked.
+    private static string NextStep(TicketDetail ticket)
     {
-        TicketStatus.Resolved => "Confirm with the customer that the issue is resolved, then close the ticket.",
-        TicketStatus.Closed => "No action needed. Reopen the ticket if the customer reports the issue again.",
-        _ => ticket.Category switch
+        var customer = FirstName(ticket.CustomerName) ?? ticket.CustomerEmail ?? "the customer";
+        var last = ticket.Comments.Count > 0 ? ticket.Comments[^1] : null;
+        var customerWroteLast = last is not null && IsCustomer(ticket, last.Author);
+
+        if (ticket.Status == TicketStatus.Closed)
         {
-            TicketCategory.Billing => "Check the invoice and payment history, then confirm the correct amount with the customer.",
-            TicketCategory.Account => "Verify the customer's identity, then review their access and account settings.",
-            TicketCategory.Technical => "Reproduce the problem with the details provided and ask for logs or screenshots if needed.",
-            TicketCategory.FeatureRequest => "Log the request with the product team and tell the customer how it will be tracked.",
-            _ => "Reply to the customer to confirm the details and agree on the next action.",
-        },
+            return "No action needed. Reopen the ticket if the customer reports the issue again.";
+        }
+
+        if (ticket.Status == TicketStatus.Resolved)
+        {
+            return !customerWroteLast ? "Confirm with the customer that the issue is resolved, then close the ticket."
+                : Matches(Confirmation(), Normalize(last!.Body)).Count > 0 ? $"The fix was confirmed by {customer}. Close the ticket."
+                : $"{Capitalize(customer)} replied after the resolution. Read the reply, then close the ticket or reopen it.";
+        }
+
+        if (!ticket.Comments.Any(c => !IsCustomer(ticket, c.Author)))
+        {
+            var firstStep = FirstStep(ticket.Category);
+            return last is null ? firstStep : $"Reply to {customer}, who is still waiting for a first answer. {firstStep}";
+        }
+
+        if (customerWroteLast)
+        {
+            return last!.Body.Contains('?')
+                ? $"Answer the question in {customer}'s latest message and say where things stand."
+                : $"Reply to {customer}, who wrote last, and say where things stand.";
+        }
+
+        if (FixPending().IsMatch(last!.Body))
+        {
+            return $"Tell {customer} when the fix is deployed and ask them to confirm, then resolve the ticket.";
+        }
+
+        if (last.Body.Contains('?'))
+        {
+            return $"Waiting on {customer}'s answer to the last question. Follow up if nothing arrives within a day.";
+        }
+
+        return ticket.Category == TicketCategory.FeatureRequest
+            ? "Nothing is waiting on support. Resolve the ticket once the request is with the product team."
+            : $"Waiting on {customer}'s confirmation. Resolve the ticket once it arrives, or follow up within a day.";
+    }
+
+    // Comments carry the author's display name, and the customer's comments use their name or, without one, their email.
+    private static bool IsCustomer(TicketDetail ticket, string author) =>
+        string.Equals(author.Trim(), ticket.CustomerName?.Trim(), StringComparison.OrdinalIgnoreCase)
+        || string.Equals(author.Trim(), ticket.CustomerEmail?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    private static string Times(int count) => count switch { 1 => "once", 2 => "twice", _ => $"{count} times" };
+
+    private static string FirstStep(TicketCategory category) => category switch
+    {
+        TicketCategory.Billing => "Check the invoice and payment history, then confirm the correct amount with the customer.",
+        TicketCategory.Account => "Verify the customer's identity, then review their access and account settings.",
+        TicketCategory.Technical => "Reproduce the problem with the details provided and ask for logs or screenshots if needed.",
+        TicketCategory.FeatureRequest => "Log the request with the product team and tell the customer how it will be tracked.",
+        _ => "Reply to the customer to confirm the details and agree on the next action.",
     };
 
     // Drafts are written before anyone has done the work, so every step is a promise, never a report.
@@ -215,6 +280,12 @@ public sealed partial class RulesAssistant : IAssistant
 
     [GeneratedRegex(@"\b(errors?|bugs?|crash\w*|exception)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CrashWords();
+
+    [GeneratedRegex(@"\b(confirmed|works( for me)? now|working now|fixed|resolved)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Confirmation();
+
+    [GeneratedRegex(@"\b(fix (is|was) (being tested|coming|ready)|being tested|once it is deployed|when it is deployed|as soon as it is deployed)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FixPending();
 
     [GeneratedRegex(@"[!?]*!{2,}")]
     private static partial Regex ExclamationRun();

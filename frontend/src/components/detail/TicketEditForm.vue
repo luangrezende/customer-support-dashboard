@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import TicketFormFields from '@/components/tickets/TicketFormFields.vue'
+import AlertBox from '@/components/ui/AlertBox.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import FormField from '@/components/ui/FormField.vue'
 import { useRefreshHold } from '@/composables/useRefreshHold'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
   clearedContactErrors,
   fieldErrorsFromServer,
   formValuesFrom,
-  TICKET_LIMITS,
   trimValues,
   validateTicketForm,
   type FieldErrors,
@@ -33,9 +33,9 @@ const errors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
 const saving = ref(false)
 const form = useTemplateRef<HTMLFormElement>('form')
-const titleInput = useTemplateRef<HTMLInputElement>('titleInput')
+const fields = useTemplateRef<InstanceType<typeof TicketFormFields>>('fields')
 
-onMounted(() => titleInput.value?.focus())
+onMounted(() => fields.value?.focusTitle())
 
 // After a reload the fields the user did not touch follow the server; the ones they edited stay as typed.
 watch(
@@ -97,31 +97,18 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
-    <p v-if="formError" role="alert" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-      {{ formError }}
-    </p>
-    <FormField v-slot="{ control }" label="Title" :error="errors.title">
-      <input ref="titleInput" v-bind="control" v-model="values.title" class="form-control" :maxlength="TICKET_LIMITS.titleMax" />
-    </FormField>
-    <FormField v-slot="{ control }" label="Description" :error="errors.description">
-      <textarea
-        v-bind="control"
-        v-model="values.description"
-        rows="6"
-        class="form-control"
-        :maxlength="TICKET_LIMITS.descriptionMax"
-      />
-    </FormField>
-    <div class="grid gap-4 sm:grid-cols-2">
-      <FormField v-slot="{ control }" label="Customer name" :error="errors.customerName" optional>
-        <input v-bind="control" v-model="values.customerName" class="form-control" autocomplete="off" />
-      </FormField>
-      <FormField v-slot="{ control }" label="Customer email" :error="errors.customerEmail" optional>
-        <input v-bind="control" v-model="values.customerEmail" type="email" class="form-control" autocomplete="off" />
-      </FormField>
-    </div>
-    <div class="flex justify-end gap-2">
+  <form ref="form" aria-label="Edit ticket details" novalidate @submit.prevent="submit">
+    <AlertBox v-if="formError" tone="danger" class="mb-4">{{ formError }}</AlertBox>
+    <TicketFormFields
+      ref="fields"
+      v-model:title="values.title"
+      v-model:description="values.description"
+      v-model:customer-name="values.customerName"
+      v-model:customer-email="values.customerEmail"
+      :errors="errors"
+      :description-rows="6"
+    />
+    <div class="mt-4 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
       <BaseButton :disabled="saving" @click="emit('cancel')">Cancel</BaseButton>
       <BaseButton type="submit" variant="primary" :loading="saving" :disabled="detail.locked">Save changes</BaseButton>
     </div>

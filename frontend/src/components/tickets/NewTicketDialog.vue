@@ -1,29 +1,31 @@
 <script setup lang="ts">
-import { LoaderCircle, Sparkles, X } from 'lucide-vue-next'
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
+import { Check, Sparkles, X } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { assistApi } from '@/api/assist'
+import AlertBox from '@/components/ui/AlertBox.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import DiscardChangesDialog from '@/components/ui/DiscardChangesDialog.vue'
 import FormField from '@/components/ui/FormField.vue'
-import SourcePill from '@/components/ui/SourcePill.vue'
+import IconButton from '@/components/ui/IconButton.vue'
 import { useAsyncTask } from '@/composables/useAsyncTask'
 import { useDiscardGuard } from '@/composables/useDiscardGuard'
 import { useRefreshHold } from '@/composables/useRefreshHold'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
+  blankForm,
   fieldErrorsFromServer,
+  isBlankForm,
   TICKET_LIMITS,
   trimValues,
   validateTicketForm,
   type FieldErrors,
-  type TicketFormValues,
 } from '@/lib/ticketForm'
 import { CATEGORY_LABELS, PRIORITY_META } from '@/lib/ticketMeta'
 import { TICKET_CATEGORIES, TICKET_PRIORITIES } from '@/lib/ticketQuery'
 import { useTicketsStore } from '@/stores/tickets'
-import type { TicketCategory, TicketPriority } from '@/types/ticket'
+import TicketFormFields from './TicketFormFields.vue'
 
 const props = defineProps<{ open: boolean; team: string[] }>()
 const emit = defineEmits<{ close: []; created: [id: number] }>()
@@ -31,22 +33,15 @@ const emit = defineEmits<{ close: []; created: [id: number] }>()
 const tickets = useTicketsStore()
 const triage = useAsyncTask(assistApi.triage)
 
-const values = reactive<TicketFormValues>({ title: '', description: '', customerName: '', customerEmail: '' })
-const priority = ref<TicketPriority>('Medium')
-const category = ref<TicketCategory>('General')
-const assignee = ref('')
+const values = reactive(blankForm())
 const errors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
 const submitted = ref(false)
 const saving = ref(false)
 const form = useTemplateRef<HTMLFormElement>('form')
+const suggestionId = useId()
 
-const isDirty = () =>
-  Object.values(values).some((value) => value.trim() !== '') ||
-  priority.value !== 'Medium' ||
-  category.value !== 'General' ||
-  assignee.value !== ''
-const guard = useDiscardGuard(isDirty)
+const guard = useDiscardGuard(() => !isBlankForm(values))
 useRefreshHold(() => props.open)
 
 function requestClose(): void {
@@ -57,10 +52,7 @@ watch(
   () => props.open,
   (open) => {
     if (!open) return
-    Object.assign(values, { title: '', description: '', customerName: '', customerEmail: '' })
-    priority.value = 'Medium'
-    category.value = 'General'
-    assignee.value = ''
+    Object.assign(values, blankForm())
     errors.value = {}
     formError.value = null
     submitted.value = false
@@ -84,12 +76,12 @@ function suggest(): void {
 function applySuggestion(): void {
   const suggestion = triage.data.value
   if (!suggestion) return
-  priority.value = suggestion.priority
-  category.value = suggestion.category
+  values.priority = suggestion.priority
+  values.category = suggestion.category
 }
 
 const suggestionApplied = computed(
-  () => triage.data.value?.priority === priority.value && triage.data.value?.category === category.value,
+  () => triage.data.value?.priority === values.priority && triage.data.value?.category === values.category,
 )
 
 async function submit(): Promise<void> {
@@ -108,9 +100,9 @@ async function submit(): Promise<void> {
     description: fields.description,
     customerName: fields.customerName || undefined,
     customerEmail: fields.customerEmail || undefined,
-    priority: priority.value,
-    category: category.value,
-    assignee: assignee.value || undefined,
+    priority: values.priority,
+    category: values.category,
+    assignee: values.assignee || undefined,
   })
   saving.value = false
 
@@ -127,104 +119,92 @@ async function submit(): Promise<void> {
 <template>
   <AppDialog :open="open" labelledby="new-ticket-title" wide @close="requestClose">
     <form ref="form" novalidate @submit.prevent="submit">
-      <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <h2 id="new-ticket-title" class="text-base font-semibold text-slate-900">New ticket</h2>
-        <BaseButton size="sm" variant="ghost" aria-label="Close" @click="requestClose">
+      <header class="flex items-center justify-between gap-3 border-b border-line py-2.5 pr-3 pl-5">
+        <h2 id="new-ticket-title" class="text-heading font-semibold text-ink">New ticket</h2>
+        <IconButton label="Close" tooltip="Close (Esc)" @click="requestClose">
           <X class="size-4" aria-hidden="true" />
-        </BaseButton>
+        </IconButton>
       </header>
 
-      <div class="space-y-4 px-5 py-4">
-        <p v-if="formError" role="alert" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {{ formError }}
-        </p>
-        <FormField v-slot="{ control }" label="Title" :error="errors.title">
-          <input
-            v-bind="control"
-            v-model="values.title"
-            class="form-control"
-            :maxlength="TICKET_LIMITS.titleMax"
-            autocomplete="off"
-            autofocus
-          />
-        </FormField>
-        <FormField v-slot="{ control }" label="Description" :error="errors.description">
-          <textarea
-            v-bind="control"
-            v-model="values.description"
-            rows="4"
-            class="form-control"
-            :maxlength="TICKET_LIMITS.descriptionMax"
-          />
-        </FormField>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <FormField v-slot="{ control }" label="Customer name" :error="errors.customerName" optional>
-            <input v-bind="control" v-model="values.customerName" class="form-control" autocomplete="off" />
-          </FormField>
-          <FormField
-            v-slot="{ control }"
-            label="Customer email"
-            :error="errors.customerEmail"
-            hint="A name or an email is required."
-            optional
-          >
-            <input v-bind="control" v-model="values.customerEmail" type="email" class="form-control" autocomplete="off" />
-          </FormField>
-        </div>
+      <div class="space-y-5 px-5 py-4">
+        <AlertBox v-if="formError" tone="danger">{{ formError }}</AlertBox>
+        <TicketFormFields
+          v-model:title="values.title"
+          v-model:description="values.description"
+          v-model:customer-name="values.customerName"
+          v-model:customer-email="values.customerEmail"
+          :errors="errors"
+          :description-rows="4"
+          autofocus-title
+        />
 
-        <div class="rounded-lg border border-slate-200 p-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-sm text-slate-700">Not sure how to classify it?</p>
-            <BaseButton size="sm" :disabled="!canSuggest" :loading="triage.running.value" @click="suggest">
-              <LoaderCircle v-if="triage.running.value" class="size-4 motion-safe:animate-spin" aria-hidden="true" />
-              <Sparkles v-else class="size-4" aria-hidden="true" />
-              Suggest priority &amp; category
+        <div class="border-t border-line pt-4">
+          <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_1.25fr_auto]">
+            <FormField v-slot="{ control }" label="Priority">
+              <BaseSelect v-bind="control" v-model="values.priority">
+                <option v-for="option in TICKET_PRIORITIES" :key="option" :value="option">
+                  {{ PRIORITY_META[option].label }}
+                </option>
+              </BaseSelect>
+            </FormField>
+            <FormField v-slot="{ control }" label="Category">
+              <BaseSelect v-bind="control" v-model="values.category">
+                <option v-for="option in TICKET_CATEGORIES" :key="option" :value="option">
+                  {{ CATEGORY_LABELS[option] }}
+                </option>
+              </BaseSelect>
+            </FormField>
+            <FormField v-slot="{ control }" label="Assignee" class="col-span-2 sm:col-span-1">
+              <BaseSelect v-bind="control" v-model="values.assignee">
+                <option value="">Unassigned</option>
+                <option v-for="person in team" :key="person" :value="person">{{ person }}</option>
+              </BaseSelect>
+            </FormField>
+            <BaseButton
+              variant="ghost"
+              class="col-span-2 sm:col-span-1"
+              aria-label="Suggest priority and category"
+              :aria-describedby="triage.data.value ? suggestionId : undefined"
+              :title="canSuggest ? 'Suggest priority and category from the text' : 'Add a title and a description first'"
+              :disabled="!canSuggest"
+              :loading="triage.running.value"
+              @click="suggest"
+            >
+              <Sparkles v-if="!triage.running.value" class="size-4" aria-hidden="true" />
+              Suggest
             </BaseButton>
           </div>
+
           <div aria-live="polite">
-            <p v-if="triage.error.value" role="alert" class="mt-2 text-sm text-red-700">{{ triage.error.value }}</p>
-            <div v-else-if="triage.data.value" class="mt-3 space-y-2 border-t border-slate-200 pt-3 text-sm">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-slate-900">
-                  Suggested: {{ PRIORITY_META[triage.data.value.priority].label }} priority,
-                  {{ CATEGORY_LABELS[triage.data.value.category] }}
-                </span>
-                <span class="text-slate-600">· customer seems {{ triage.data.value.sentiment }}</span>
-                <SourcePill :source="triage.data.value.source" />
+            <p v-if="triage.error.value" role="alert" class="mt-3 text-body text-breach">{{ triage.error.value }}</p>
+            <div
+              v-else-if="triage.data.value"
+              :id="suggestionId"
+              class="mt-3 flex flex-wrap items-start gap-x-3 gap-y-2 border-l-2 border-accent pl-3"
+            >
+              <div class="min-w-0 flex-1 basis-64">
+                <p class="text-body text-ink">
+                  <span class="font-medium">
+                    Suggested: {{ PRIORITY_META[triage.data.value.priority].label }} ·
+                    {{ CATEGORY_LABELS[triage.data.value.category] }}.
+                  </span>
+                  Customer sounds {{ triage.data.value.sentiment }}.
+                </p>
+                <p class="mt-0.5 text-label text-ink-subtle">
+                  {{ triage.data.value.rationale }}
+                  {{ triage.data.value.source === 'model' ? 'Suggested by the language model.' : 'Suggested by built-in rules.' }}
+                </p>
               </div>
-              <p class="text-slate-700">{{ triage.data.value.rationale }}</p>
               <BaseButton size="sm" variant="secondary" :disabled="suggestionApplied" @click="applySuggestion">
-                {{ suggestionApplied ? 'Applied' : 'Apply suggestion' }}
+                <Check v-if="suggestionApplied" class="size-4" aria-hidden="true" />
+                {{ suggestionApplied ? 'Applied' : 'Apply' }}
               </BaseButton>
             </div>
           </div>
         </div>
-
-        <div class="grid gap-4 sm:grid-cols-3">
-          <FormField v-slot="{ control }" label="Priority">
-            <BaseSelect v-bind="control" v-model="priority">
-              <option v-for="option in TICKET_PRIORITIES" :key="option" :value="option">
-                {{ PRIORITY_META[option].label }}
-              </option>
-            </BaseSelect>
-          </FormField>
-          <FormField v-slot="{ control }" label="Category">
-            <BaseSelect v-bind="control" v-model="category">
-              <option v-for="option in TICKET_CATEGORIES" :key="option" :value="option">
-                {{ CATEGORY_LABELS[option] }}
-              </option>
-            </BaseSelect>
-          </FormField>
-          <FormField v-slot="{ control }" label="Assignee" optional>
-            <BaseSelect v-bind="control" v-model="assignee">
-              <option value="">Unassigned</option>
-              <option v-for="person in team" :key="person" :value="person">{{ person }}</option>
-            </BaseSelect>
-          </FormField>
-        </div>
       </div>
 
-      <footer class="flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-4 sm:flex-row sm:justify-end">
+      <footer class="flex flex-col-reverse gap-2 border-t border-line px-5 py-3 sm:flex-row sm:justify-end">
         <BaseButton :disabled="saving" @click="requestClose">Cancel</BaseButton>
         <BaseButton type="submit" variant="primary" :loading="saving">Create ticket</BaseButton>
       </footer>

@@ -51,12 +51,15 @@ npm run build      # type check + production build
   resolution times.
 - **Fresh data.** The list and the overview refetch every 60 s while the tab is visible, and at
   once when it becomes visible again. The refresh pauses during a write, while a dialog is open
-  and while a form has unsaved input. "Updated … ago" beside the overview shows how old the numbers are.
+  and while a form has unsaved input. "Updated … ago" in the header shows how old the numbers are.
 - **Hardened URLs.** Page numbers are safe integers clamped to 1-10000, page sizes are 10/25/50/100,
   dates must be real calendar days (a range that runs backwards is dropped) and unknown values
   fall back to the defaults.
 - **One clock.** A single shared timer ticking every 60 s drives every SLA countdown and relative
   time on screen.
+- **Colour carries meaning.** Neutrals for structure, one teal accent for what can be clicked, and
+  red and amber only for breached and at-risk SLAs, so the eye lands on the tickets that need it.
+  The SLA bar shows how much of each ticket's window is used.
 
 ## Keyboard
 

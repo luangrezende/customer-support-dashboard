@@ -1,6 +1,6 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { SortDirection, SortField, TicketQuery } from '@/types/query'
-import type { SlaState, TicketCategory, TicketPriority, TicketStatus } from '@/types/ticket'
+import type { SlaState, TicketCategory, TicketPriority, TicketStatus, TicketSummary } from '@/types/ticket'
 
 export const TICKET_STATUSES: readonly TicketStatus[] = ['Open', 'InProgress', 'Resolved', 'Closed']
 export const TICKET_PRIORITIES: readonly TicketPriority[] = ['High', 'Medium', 'Low']
@@ -52,6 +52,31 @@ export const ATTENTION_VIEW: Readonly<Pick<TicketQuery, 'attention' | 'sort' | '
 
 export function createDefaultQuery(): TicketQuery {
   return { ...DEFAULT_QUERY, status: [], priority: [], category: [], sla: [] }
+}
+
+/** Unresolved work: the base of most overview links. */
+export const ACTIVE_STATUSES: Readonly<Pick<TicketQuery, 'status'>> = Object.freeze({ status: ['Open', 'InProgress'] })
+
+/** No filters, but the user's sort and page size: the base for links that replace the current filters. */
+export function resetFilters(query: TicketQuery): TicketQuery {
+  const { sort, dir, pageSize } = query
+  return { ...createDefaultQuery(), sort, dir, pageSize }
+}
+
+/** The list route for a query; only the list's own keys are written. */
+export function ticketsLocation(query: TicketQuery) {
+  return { name: 'tickets', query: serializeTicketQuery(query) } as const
+}
+
+export type AttentionReason = 'Breached' | 'At risk' | 'High · unassigned'
+
+/** Why a ticket is in the Needs attention view, mirroring the API's rule; null when it is not. */
+export function attentionReason(ticket: Pick<TicketSummary, 'slaState' | 'priority' | 'assignee' | 'resolvedAt'>): AttentionReason | null {
+  if (ticket.resolvedAt !== null) return null
+  if (ticket.slaState === 'breached') return 'Breached'
+  if (ticket.slaState === 'atRisk') return 'At risk'
+  if (ticket.priority === 'High' && !ticket.assignee) return 'High · unassigned'
+  return null
 }
 
 /**

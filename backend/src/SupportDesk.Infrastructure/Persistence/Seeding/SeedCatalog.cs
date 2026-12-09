@@ -134,6 +134,7 @@ internal static class SeedCatalog
         new(6, "Auto-assignment ignores working hours", "Tickets that arrive at night are assigned to agents who are off shift. Can routing respect the working hours we configured?", FeatureRequest, Low),
     ];
 
+    /// <summary>Agent messages per category, in the order a conversation moves: first reply, progress, outcome.</summary>
     public static IReadOnlyDictionary<TicketCategory, string[]> AgentReplies { get; } =
         new Dictionary<TicketCategory, string[]>
         {
@@ -145,9 +146,9 @@ internal static class SeedCatalog
             ],
             [Technical] =
             [
-                "Thanks for the report. I can reproduce this on our side and have shared it with the engineering team.",
+                "Thanks for the report. Could you send the approximate time it happened and your workspace URL? That helps us find it in the logs.",
+                "Thanks, I can reproduce it now and have shared it with the engineering team.",
                 "Engineering found the cause and a fix is being tested. I will update you as soon as it is deployed.",
-                "Could you send the approximate time it happened and your workspace URL? That helps us find it in the logs.",
             ],
             [Account] =
             [
@@ -169,14 +170,22 @@ internal static class SeedCatalog
             ],
         };
 
-    public static IReadOnlyList<string> CustomerReplies { get; } =
+    /// <summary>Customer answers to the agent's first reply.</summary>
+    public static IReadOnlyList<string> CustomerFirstAnswers { get; } =
     [
         "Thank you, that helps. Let me know if you need anything else from me.",
-        "Any update on this? We are still seeing the same behaviour.",
-        "Confirmed, it works for me now. Thanks for the quick help!",
         "I attached a screenshot to the email thread, did you receive it?",
-        "That makes sense. Please keep me posted.",
     ];
+
+    /// <summary>Customer answers while the work is still going on.</summary>
+    public static IReadOnlyList<string> CustomerLaterAnswers { get; } =
+    [
+        "That makes sense. Please keep me posted.",
+        "Any update on this? We are still seeing the same behaviour.",
+    ];
+
+    /// <summary>The customer's last message on a ticket that was resolved.</summary>
+    public const string CustomerConfirmsFix = "Confirmed, it works for me now. Thanks for the quick help!";
 
     /// <summary>Customer messages on tickets nobody has answered yet, so none of them reads as a reply.</summary>
     public static IReadOnlyList<string> CustomerFollowUps { get; } =

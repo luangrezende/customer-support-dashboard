@@ -93,9 +93,8 @@ export function drawer(page: Page): Locator {
 }
 
 export function toast(page: Page, text: string | RegExp): Locator {
-  // Error toasts carry role=alert and the others role=status, so both are matched.
-  const region = page.getByRole('region', { name: 'Notifications' })
-  return region.getByRole('status').or(region.getByRole('alert')).filter({ hasText: text })
+  // The visible toast; announcements go through separate sr-only live regions.
+  return page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: text })
 }
 
 /** The amber banner shown when the open ticket changed on the server. */
@@ -107,7 +106,12 @@ export function conflictBanner(page: Page): Locator {
     .filter({ has: page.getByRole('button', { name: 'Reload' }) })
 }
 
-/** Accessible name of the "Open" overview tile showing `count`. */
+/** Accessible name of the "N open" link in the overview's Open backlog cell. */
 export function openTile(count: number): RegExp {
-  return new RegExp(String.raw`^Open\s+${count}\b`)
+  return new RegExp(String.raw`^${count} open$`)
+}
+
+/** The row menu of a ticket in the table. */
+export function rowMenu(page: Page, id: number): Locator {
+  return page.getByRole('button', { name: `Actions for ticket #${id}`, exact: true })
 }

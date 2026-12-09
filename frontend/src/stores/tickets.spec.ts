@@ -344,4 +344,62 @@ describe('tickets store', () => {
     expect(store.items[0]?.version).toBe(2)
     expect(useToastStore().toasts.at(-1)?.message).toContain('#1002 changed since the list loaded')
   })
+  describe('remove', () => {
+    const respond = (deleteResponse: () => Response) =>
+      fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'DELETE'
+            ? deleteResponse()
+            : url === '/api/tickets/overview'
+              ? json({ open: 0 })
+              : json(page([makeSummary({ id: 1002 })])),
+        ),
+      )
+
+    it('deletes the version in the row, drops the row and refetches once', async () => {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(json(page([makeSummary({ version: 3 }), makeSummary({ id: 1002 })])))
+      await store.setQuery(createDefaultQuery())
+      respond(() => new Response(null, { status: 204 }))
+      vi.useFakeTimers()
+
+      const removed = await store.remove(store.items[0]!)
+
+      expect(removed).toBe(true)
+      expect(recorded(fetchMock.mock.calls[1]!)).toMatchObject({ method: 'DELETE', url: '/api/tickets/1001?version=3' })
+      expect(store.items.map((ticket) => ticket.id)).toEqual([1002])
+      expect(useToastStore().toasts.at(-1)?.message).toBe('Ticket #1001 deleted.')
+
+      await vi.advanceTimersByTimeAsync(250)
+      expect(listCalls()).toHaveLength(2)
+      expect(overviewCalls()).toHaveLength(1)
+    })
+
+    it('keeps the row, explains the conflict and refetches when the ticket changed', async () => {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(json(page([makeSummary()])))
+      await store.setQuery(createDefaultQuery())
+      respond(() => problem(409, { code: 'TICKET_VERSION_CONFLICT', title: 'Conflict' }))
+      vi.useFakeTimers()
+
+      const removed = await store.remove(store.items[0]!)
+      await vi.advanceTimersByTimeAsync(250)
+
+      expect(removed).toBe(false)
+      expect(useToastStore().toasts.at(-1)?.message).toBe('Ticket #1001 changed since the list loaded. Nothing was deleted.')
+      expect(listCalls()).toHaveLength(2)
+    })
+  })
+
+  it('reports an overview failure without dropping the numbers it already has', async () => {
+    const store = useTicketsStore()
+    fetchMock.mockResolvedValueOnce(json({ open: 4 }))
+    await store.loadOverview()
+    fetchMock.mockResolvedValueOnce(problem(500, { title: 'Server error' }))
+
+    await store.loadOverview()
+
+    expect(store.overviewStatus).toBe('error')
+    expect(store.overview).toEqual({ open: 4 })
+  })
 })
