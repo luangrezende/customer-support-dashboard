@@ -19,6 +19,7 @@ public sealed class CommentsController(ICommentService comments) : ControllerBas
     [ProducesResponseType<CommentView>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RequireActor]
     public async Task<IActionResult> Add(int ticketId, AddCommentRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(
             await comments.AddAsync(ticketId, request, Request.GetActor(), cancellationToken),
@@ -27,6 +28,7 @@ public sealed class CommentsController(ICommentService comments) : ControllerBas
     [HttpDelete("{commentId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RequireActor]
     public async Task<IActionResult> Delete(int ticketId, int commentId, CancellationToken cancellationToken) =>
         this.ToNoContent(await comments.DeleteAsync(ticketId, commentId, Request.GetActor(), cancellationToken));
 }

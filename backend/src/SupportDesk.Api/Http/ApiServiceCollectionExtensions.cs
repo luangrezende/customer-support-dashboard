@@ -38,6 +38,7 @@ internal static class ApiServiceCollectionExtensions
                 options.KnownProxies.Add(IPAddress.Parse(proxy));
             }
         });
+        services.AddScoped<ActorFilter>();
         services.AddAssistRateLimiting();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 

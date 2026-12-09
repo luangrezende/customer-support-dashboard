@@ -30,6 +30,7 @@ public sealed class TicketsController(ITicketService tickets) : ControllerBase
     [HttpPost]
     [ProducesResponseType<TicketDetail>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [RequireActor]
     public async Task<IActionResult> Create(CreateTicketRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(
             await tickets.CreateAsync(request, Request.GetActor(), cancellationToken),
@@ -40,6 +41,7 @@ public sealed class TicketsController(ITicketService tickets) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [RequireActor]
     public async Task<IActionResult> Update(int id, UpdateTicketRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await tickets.UpdateAsync(id, request, Request.GetActor(), cancellationToken));
 
@@ -56,6 +58,7 @@ public sealed class TicketsController(ITicketService tickets) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [RequireActor]
     public async Task<IActionResult> BulkUpdate(BulkUpdateRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await tickets.BulkUpdateAsync(request, Request.GetActor(), cancellationToken));
 }

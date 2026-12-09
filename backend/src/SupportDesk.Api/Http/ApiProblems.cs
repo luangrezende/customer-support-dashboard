@@ -44,7 +44,7 @@ internal static class ApiProblems
 
     private static int StatusFor(string code) => code switch
     {
-        ErrorCodes.ValidationFailed => StatusCodes.Status400BadRequest,
+        ErrorCodes.ValidationFailed or ErrorCodes.UnknownActor =>StatusCodes.Status400BadRequest,
         ErrorCodes.TicketNotFound or ErrorCodes.CommentNotFound => StatusCodes.Status404NotFound,
         ErrorCodes.TicketVersionConflict => StatusCodes.Status409Conflict,
         ErrorCodes.RateLimited => StatusCodes.Status429TooManyRequests,
