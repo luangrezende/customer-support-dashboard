@@ -18,11 +18,13 @@ COPY --from=web /src/frontend/dist ./wwwroot
 RUN mkdir -p /data && chown "$APP_UID" /data
 USER $APP_UID
 
-# Seeded on first start; the database lives in the container, so a redeploy starts from the sample data again.
+# Seeded on first start, and refreshed around the current time once the sample data is three hours old and nobody
+# has changed anything for half an hour. The database lives in the container, so a redeploy also starts over.
 # The platform's edge proxy terminates TLS and is the only way in, hence TrustAllProxies.
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ConnectionStrings__SupportDesk="Data Source=/data/supportdesk.db" \
     Seeding__Enabled=true \
+    Demo__RefreshAfterHours=3 \
     Assist__Mode=Rules \
     ForwardedHeaders__TrustAllProxies=true
 
