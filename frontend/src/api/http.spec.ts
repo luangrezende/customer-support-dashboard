@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, problem, recorded } from '@/test/fixtures'
-import { ApiError, request, setActorResolver, userMessage } from './http'
+import { ApiError, loadFailureHint, request, setActorResolver, userMessage } from './http'
 
 describe('request', () => {
   afterEach(() => setActorResolver(() => 'Support Manager'))
@@ -79,5 +79,19 @@ describe('userMessage', () => {
     const error = new ApiError(500, 'INTERNAL_ERROR', 'NullReferenceException at ...', { traceId: '00-abc' })
 
     expect(userMessage(error)).toBe('Something went wrong on our side. Reference: 00-abc.')
+  })
+})
+
+describe('loadFailureHint', () => {
+  it('points at the API when it cannot be reached', () => {
+    expect(loadFailureHint(new ApiError(0, 'NETWORK_ERROR', 'Failed to fetch'))).toBe(
+      'Check that the API is running, then retry.',
+    )
+  })
+
+  it('never echoes the raw server message', () => {
+    const hint = loadFailureHint(new ApiError(500, 'INTERNAL_ERROR', 'Internal error', { traceId: 't-9' }))
+
+    expect(hint).toBe('The server could not answer. Reference: t-9. Retry in a moment.')
   })
 })

@@ -21,6 +21,7 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useNow } from '@/composables/useNow'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { nextSort } from '@/lib/ticketQuery'
+import { loadFailureHint } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 import { useTicketsStore } from '@/stores/tickets'
 import type { SortField } from '@/types/query'
@@ -166,10 +167,10 @@ useKeyboardShortcuts({
           v-else-if="status === 'error'"
           :icon="CircleAlert"
           tone="error"
-          title="Could not load tickets"
-          :description="error?.message"
+          title="Couldn't load tickets"
+          :description="loadFailureHint(error)"
         >
-          <BaseButton @click="tickets.load()">Try again</BaseButton>
+          <BaseButton @click="tickets.load()">Retry</BaseButton>
         </StateMessage>
 
         <StateMessage

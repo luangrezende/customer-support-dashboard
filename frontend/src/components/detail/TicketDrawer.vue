@@ -10,6 +10,7 @@ import SlaBadge from '@/components/ui/SlaBadge.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import { useDiscardGuard } from '@/composables/useDiscardGuard'
 import { useNow } from '@/composables/useNow'
+import { loadFailureHint } from '@/api/http'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { formatDateTime } from '@/lib/format'
 import { ticketNumber } from '@/lib/ticketMeta'
@@ -129,10 +130,10 @@ async function confirmDelete(): Promise<void> {
         v-else-if="status === 'error'"
         :icon="CircleAlert"
         tone="error"
-        title="Could not load the ticket"
-        :description="error?.message"
+        title="Couldn't load this ticket"
+        :description="loadFailureHint(error)"
       >
-        <BaseButton @click="detail.open(id)">Try again</BaseButton>
+        <BaseButton @click="detail.open(id)">Retry</BaseButton>
       </StateMessage>
 
       <div v-else-if="ticket" class="space-y-6 p-5">
@@ -217,7 +218,7 @@ async function confirmDelete(): Promise<void> {
     <DiscardChangesDialog :open="guard.confirming.value" @discard="guard.discard" @keep-editing="guard.keepEditing" />
     <ConfirmDialog
       :open="confirmingDelete"
-      :title="`Delete ticket ${ticketNumber(id)}?`"
+      :title="ticket ? `Delete ${ticketNumber(id)} “${ticket.title}”?` : `Delete ${ticketNumber(id)}?`"
       message="The ticket, its comments and its history will be removed. This cannot be undone."
       confirm-label="Delete ticket"
       :busy="deleting"

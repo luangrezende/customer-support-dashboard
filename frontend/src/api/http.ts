@@ -121,3 +121,11 @@ export function userMessage(error: unknown): string {
   }
   return apiError.message
 }
+
+/** Second line of a "could not load" state: what the user can do about it. */
+export function loadFailureHint(error: unknown): string {
+  const apiError = asApiError(error)
+  if (apiError.code === 'NETWORK_ERROR') return 'Check that the API is running, then retry.'
+  const reference = apiError.traceId ? ` Reference: ${apiError.traceId}.` : ''
+  return `The server could not answer.${reference} Retry in a moment.`
+}
