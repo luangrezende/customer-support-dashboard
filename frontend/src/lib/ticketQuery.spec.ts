@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createDefaultQuery,
   hasActiveFilters,
+  nextSort,
   parseTicketQuery,
   queryKey,
   serializeTicketQuery,
@@ -100,5 +101,19 @@ describe('queryKey and hasActiveFilters', () => {
   it('ignores sorting and paging when deciding whether filters are active', () => {
     expect(hasActiveFilters({ ...createDefaultQuery(), sort: 'dueAt', page: 4 })).toBe(false)
     expect(hasActiveFilters({ ...createDefaultQuery(), assignee: 'unassigned' })).toBe(true)
+  })
+})
+
+describe('nextSort', () => {
+  it('starts a new column in its natural direction', () => {
+    expect(nextSort(createDefaultQuery(), 'dueAt')).toEqual({ sort: 'dueAt', dir: 'asc' })
+    expect(nextSort(createDefaultQuery(), 'priority')).toEqual({ sort: 'priority', dir: 'desc' })
+  })
+
+  it('flips the direction of the current column', () => {
+    expect(nextSort({ ...createDefaultQuery(), sort: 'dueAt', dir: 'asc' }, 'dueAt')).toEqual({
+      sort: 'dueAt',
+      dir: 'desc',
+    })
   })
 })

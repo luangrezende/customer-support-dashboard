@@ -123,3 +123,17 @@ function toInt(value: string | undefined): number | null {
   if (value === undefined || !/^\d+$/.test(value)) return null
   return Number(value)
 }
+
+/** The direction a column starts in: most urgent or most recent first. */
+const NATURAL_DIRECTION: Record<SortField, SortDirection> = {
+  createdAt: 'desc',
+  updatedAt: 'desc',
+  priority: 'desc',
+  status: 'asc',
+  dueAt: 'asc',
+}
+
+export function nextSort(query: TicketQuery, field: SortField): Pick<TicketQuery, 'sort' | 'dir'> {
+  if (query.sort !== field) return { sort: field, dir: NATURAL_DIRECTION[field] }
+  return { sort: field, dir: query.dir === 'asc' ? 'desc' : 'asc' }
+}
