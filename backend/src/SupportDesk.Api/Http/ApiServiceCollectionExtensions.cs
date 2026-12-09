@@ -60,6 +60,7 @@ internal static class ApiServiceCollectionExtensions
         services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
 
         services.AddScoped<ActorFilter>();
+        services.AddHostedService<DemoRefreshService>();
         services.AddAssistRateLimiting();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 

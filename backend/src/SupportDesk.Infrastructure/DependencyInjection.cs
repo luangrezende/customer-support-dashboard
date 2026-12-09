@@ -21,10 +21,12 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         services.Configure<SeedingOptions>(configuration.GetSection(SeedingOptions.SectionName));
+        services.Configure<DemoRefreshOptions>(configuration.GetSection(DemoRefreshOptions.SectionName));
 
         services.AddDbContext<SupportDeskDbContext>(options =>
             options.UseSqlite(ResolveConnectionString(configuration, contentRootPath)));
         services.AddScoped<ITicketRepository, TicketRepository>();
+        services.AddScoped<DemoDataRefresher>();
         services.AddSingleton<ITeamDirectory, MockTeamDirectory>();
 
         return services.AddAssist(configuration);
