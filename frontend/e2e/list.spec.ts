@@ -167,6 +167,13 @@ test.describe('ticket list', () => {
     await expect(page.getByRole('dialog', { name: ticket.title })).toBeVisible()
   })
 
+  test('drops values it ignored from a hand-edited link', async ({ page }) => {
+    await page.goto('/?status=Nope&status=Open&page=abc&sort=bogus&pageSize=7')
+
+    await expect(page).toHaveURL(/\/\?status=Open$/)
+    await expect(ticketTable(page)).toBeVisible()
+  })
+
   test('shows a message when nothing matches', async ({ page }) => {
     await page.goto('/?q=zzz-no-such-ticket')
 

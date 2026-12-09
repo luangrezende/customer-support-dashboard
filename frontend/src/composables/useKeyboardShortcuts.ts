@@ -28,9 +28,12 @@ export function useKeyboardShortcuts(shortcuts: ShortcutMap, { enabled = () => t
   onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }
 
+/** Inputs that take no typing: a shortcut pressed on them (Esc on a row checkbox) is meant for the page. */
+const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'])
+
 function isEditable(element: Element): boolean {
   return (
-    element instanceof HTMLInputElement ||
+    (element instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(element.type)) ||
     element instanceof HTMLTextAreaElement ||
     element instanceof HTMLSelectElement ||
     (element instanceof HTMLElement && element.isContentEditable)

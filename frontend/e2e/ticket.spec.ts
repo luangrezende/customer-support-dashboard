@@ -278,6 +278,23 @@ test.describe('ticket detail', () => {
     await expect(page).not.toHaveURL(/\/tickets\//)
   })
 
+  test('stays open when a text selection is dragged out onto the backdrop', async ({ page, tickets }) => {
+    const ticket = await tickets.create()
+
+    await page.goto(`/tickets/${ticket.id}`)
+    const drawer = page.getByRole('dialog', { name: ticket.title })
+    const title = drawer.getByRole('heading', { name: ticket.title })
+    const box = await title.boundingBox()
+    if (!box) throw new Error('The ticket title has no box')
+    await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(8, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+
+    await expect(drawer).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/tickets/${ticket.id}`))
+  })
+
   test('writes a drafted reply into the comment box and summarizes the ticket', async ({ page, tickets }) => {
     const ticket = await tickets.create()
 

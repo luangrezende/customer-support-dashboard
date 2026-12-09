@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ATTENTION_VIEW,
+  canonicalTicketQuery,
   attentionReason,
   createDefaultQuery,
   resetFilters,
@@ -268,5 +269,21 @@ describe('attentionReason', () => {
   it('returns null for tickets on track, owned or resolved', () => {
     expect(attentionReason(ticket)).toBeNull()
     expect(attentionReason({ ...ticket, slaState: 'met', resolvedAt: '2026-03-10T10:00:00Z' })).toBeNull()
+  })
+})
+
+describe('canonicalTicketQuery', () => {
+  it('leaves a URL that already says what the list shows', () => {
+    expect(canonicalTicketQuery({ status: ['Open', 'Resolved'], q: 'refund', page: '2' })).toBeNull()
+  })
+
+  it('drops values the list ignored', () => {
+    expect(canonicalTicketQuery({ page: 'abc', pageSize: '7', sort: 'bogus', status: ['Nope', 'Open'] })).toEqual({
+      status: ['Open'],
+    })
+  })
+
+  it('keeps the drawer flag and trims the search text', () => {
+    expect(canonicalTicketQuery({ q: ' charged ', edit: '1', page: '1' })).toEqual({ q: 'charged', edit: '1' })
   })
 })

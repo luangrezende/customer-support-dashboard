@@ -122,7 +122,7 @@ defineExpose({
 
 <template>
   <div class="flex flex-col gap-2 border-b border-line p-3 lg:flex-row lg:flex-wrap lg:items-center" role="search">
-    <div class="relative lg:w-60 xl:w-96">
+    <div class="relative lg:w-64 xl:w-96">
       <label for="ticket-search" class="sr-only">Search tickets</label>
       <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
       <input
@@ -131,7 +131,7 @@ defineExpose({
         v-model="search"
         type="search"
         autocomplete="off"
-        placeholder="Search title, description, customer or email"
+        placeholder="Search tickets or customers"
         :aria-keyshortcuts="preferences.shortcutsEnabled ? '/' : undefined"
         class="form-control pr-8 pl-8"
         @keydown.esc.prevent="onSearchEscape"
