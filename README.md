@@ -4,6 +4,8 @@
 
 A customer support dashboard for support managers. It shows what needs a response first, who is working on what, and which tickets are about to miss their SLA. Tickets can be updated without overwriting a teammate's change. The backend is an ASP.NET Core Web API and the frontend is a Vue 3 single-page app.
 
+**Live demo:** [customer-support-dashboard-production-e3c8026a.up.railway.app](https://customer-support-dashboard-production-e3c8026a.up.railway.app). It is a public sandbox with sample tickets: anyone with the link can change them, and they go back to the sample set on every deploy.
+
 ![Support Desk dashboard: summary band, team workload, 7-day trend and the ticket list with SLA bars](docs/screenshots/dashboard.png)
 
 ## What it does
@@ -47,7 +49,9 @@ A customer support dashboard for support managers. It shows what needs a respons
 
 ## Quick start
 
-**In the browser, nothing to install:** [open the repository in GitHub Codespaces](https://codespaces.new/luangrezende/customer-support-dashboard?quickstart=1). The container builds the API and the UI, starts both, and opens the app in a new tab; the first start takes a few minutes. If the tab does not open, use the "Support Desk" entry (port 5173) in the Ports panel. The codespace runs on the visitor's own GitHub account.
+**Just to try it:** use the [live demo](https://customer-support-dashboard-production-e3c8026a.up.railway.app).
+
+**In the browser, with the code:** [open the repository in GitHub Codespaces](https://codespaces.new/luangrezende/customer-support-dashboard?quickstart=1). The container builds the API and the UI, starts both, and opens the app in a new tab; the first start takes a few minutes. If the tab does not open, use the "Support Desk" entry (port 5173) in the Ports panel. The codespace runs on the visitor's own GitHub account.
 
 **On your machine:** requires the .NET 10 SDK and Node.js 22.12 or later (tested on Node 24).
 
@@ -192,11 +196,17 @@ frontend/
 ## Running it in production
 
 Already in place:
-- **Environment-aware start-up:** outside Development the API sends HSTS, redirects to HTTPS, reads `X-Forwarded-*` from known proxies only, hides the API docs, never seeds demo data and refuses `--reset-db`.
+- **Environment-aware start-up:** outside Development the API sends HSTS, redirects to HTTPS, reads `X-Forwarded-*` from known proxies only, hides the API docs, seeds sample data only when `Seeding:Enabled` is set, and refuses `--reset-db`.
 - **Defensive HTTP surface:** `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every response, request bodies capped at 256 KB, and problem details for every error, including unknown routes.
 - **Health and configuration:** `GET /health` checks the database, and invalid Assist settings stop the API at start-up instead of failing on the first request.
 - **Cost control:** Assist is rate limited per client address.
 - **Resilience in the UI:** requests time out after 15 s (30 s for Assist) with a retryable error, and a team list that failed to load is retried on the next refresh.
+- **One container:** the root `Dockerfile` builds the UI and the API into one image. The API serves the UI from `wwwroot`, sends app routes such as `/tickets/42` to it, and caches the fingerprinted assets for a year. The image listens on `$PORT` (default 8080), keeps the SQLite file in `/data`, seeds sample tickets and runs Assist on the rules engine. The live demo runs this image on Railway.
+
+```console
+docker build -t supportdesk .
+docker run --rm -p 8080:8080 supportdesk         # http://localhost:8080
+```
 
 ## What I would improve with more time
 
@@ -243,6 +253,7 @@ Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with deve
 | `Assist:RateLimit:WindowSeconds` | `60` | Length of the rate limit window |
 | `Assist:RateLimit:QueueLimit` | `0` | Calls queued once the limit is reached |
 | `ForwardedHeaders:KnownProxies` | none | Proxy addresses whose `X-Forwarded-*` headers are trusted outside Development |
+| `ForwardedHeaders:TrustAllProxies` | `false` | Trust `X-Forwarded-*` from any address, for a platform whose edge proxy is the only way in and has no fixed address (the container image sets it) |
 
 ## License
 

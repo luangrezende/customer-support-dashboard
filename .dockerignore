@@ -1,0 +1,17 @@
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/test-results
+**/playwright-report
+**/coverage
+**/.vite
+.git
+.claude
+.devcontainer
+docs
+**/.env
+**/.env.*
