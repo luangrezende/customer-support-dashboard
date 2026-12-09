@@ -28,5 +28,8 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.HasIndex(t => t.Assignee);
         builder.HasIndex(t => t.CreatedAt);
         builder.HasIndex(t => t.DueAt);
+        builder.HasIndex(t => t.AtRiskFrom);
+        builder.HasIndex(t => t.ResolvedAt);
+        builder.HasIndex(t => t.UpdatedAt);
     }
 }
