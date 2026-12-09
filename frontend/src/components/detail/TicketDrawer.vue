@@ -84,13 +84,13 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <AppDialog open variant="drawer" labelledby="ticket-drawer-title" :restore-focus="false" @close="requestClose">
-    <header class="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
+    <header class="flex items-start gap-3 border-b border-line px-5 py-4">
       <div class="min-w-0 flex-1">
-        <p class="flex items-center gap-2 text-xs text-slate-600">
+        <p class="flex items-center gap-2 text-label text-ink-muted">
           <span class="font-mono tabular-nums">{{ ticketNumber(id) }}</span>
           <span v-if="saving" aria-live="polite">Saving…</span>
         </p>
-        <h2 id="ticket-drawer-title" class="mt-0.5 text-lg leading-snug font-semibold text-slate-900">
+        <h2 id="ticket-drawer-title" class="mt-0.5 text-heading leading-snug font-semibold text-ink">
           {{ ticket?.title ?? (status === 'error' ? 'Ticket unavailable' : 'Loading ticket…') }}
         </h2>
       </div>
@@ -113,10 +113,10 @@ async function confirmDelete(): Promise<void> {
       <div v-if="status === 'loading'" role="status" class="space-y-4 p-5 motion-safe:animate-pulse">
         <span class="sr-only">Loading ticket</span>
         <div class="grid grid-cols-2 gap-3" aria-hidden="true">
-          <span v-for="n in 4" :key="n" class="h-14 rounded bg-slate-100" />
+          <span v-for="n in 4" :key="n" class="h-14 rounded bg-sunken" />
         </div>
-        <span class="block h-24 rounded bg-slate-100" aria-hidden="true" />
-        <span class="block h-40 rounded bg-slate-100" aria-hidden="true" />
+        <span class="block h-24 rounded bg-sunken" aria-hidden="true" />
+        <span class="block h-40 rounded bg-sunken" aria-hidden="true" />
       </div>
 
       <StateMessage
@@ -142,7 +142,7 @@ async function confirmDelete(): Promise<void> {
         <div
           v-if="conflict"
           role="alert"
-          class="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
+          class="flex flex-wrap items-center gap-3 rounded-control border border-risk-fill/35 bg-risk-soft px-3 py-2.5 text-body text-risk"
         >
           <p class="flex-1">
             This ticket changed since you opened it. Your last change was not saved.
@@ -156,20 +156,20 @@ async function confirmDelete(): Promise<void> {
 
         <TicketProperties :ticket="ticket" :team="session.team" :disabled="locked" @change="onChange" />
 
-        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt class="text-slate-600">Customer</dt>
-          <dd class="min-w-0 text-slate-900">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-body">
+          <dt class="text-ink-muted">Customer</dt>
+          <dd class="min-w-0 text-ink">
             {{ ticket.customerName }}
             <a
               v-if="ticket.customerEmail"
               :href="`mailto:${ticket.customerEmail}`"
-              class="break-all text-indigo-700 hover:underline"
+              class="break-all text-accent hover:underline"
               :class="{ 'ml-1': ticket.customerName }"
             >
               {{ ticket.customerEmail }}
             </a>
           </dd>
-          <dt class="text-slate-600">SLA</dt>
+          <dt class="text-ink-muted">SLA</dt>
           <dd>
             <SlaBadge
               :created-at="ticket.createdAt"
@@ -178,20 +178,20 @@ async function confirmDelete(): Promise<void> {
               :now="now"
               verbose
             />
-            <span class="ml-2 text-slate-600">due {{ formatDateTime(ticket.dueAt) }}</span>
+            <span class="ml-2 text-ink-muted">due {{ formatDateTime(ticket.dueAt) }}</span>
           </dd>
-          <dt class="text-slate-600">Created</dt>
-          <dd class="text-slate-900">{{ formatDateTime(ticket.createdAt) }}</dd>
-          <dt class="text-slate-600">Updated</dt>
-          <dd class="text-slate-900">{{ formatDateTime(ticket.updatedAt) }}</dd>
+          <dt class="text-ink-muted">Created</dt>
+          <dd class="text-ink">{{ formatDateTime(ticket.createdAt) }}</dd>
+          <dt class="text-ink-muted">Updated</dt>
+          <dd class="text-ink">{{ formatDateTime(ticket.updatedAt) }}</dd>
           <template v-if="ticket.resolvedAt">
-            <dt class="text-slate-600">Resolved</dt>
-            <dd class="text-slate-900">{{ formatDateTime(ticket.resolvedAt) }}</dd>
+            <dt class="text-ink-muted">Resolved</dt>
+            <dd class="text-ink">{{ formatDateTime(ticket.resolvedAt) }}</dd>
           </template>
         </dl>
 
         <section aria-labelledby="description-heading">
-          <h3 id="description-heading" class="mb-2 text-sm font-semibold text-slate-900">
+          <h3 id="description-heading" class="mb-2 text-body font-semibold text-ink">
             {{ editing ? 'Edit ticket' : 'Description' }}
           </h3>
           <TicketEditForm
@@ -201,13 +201,13 @@ async function confirmDelete(): Promise<void> {
             @saved="editing = false"
             @cancel="guard.request(() => (editing = false))"
           />
-          <p v-else class="text-sm leading-6 whitespace-pre-wrap text-slate-800">{{ ticket.description }}</p>
+          <p v-else class="text-body leading-6 whitespace-pre-wrap text-ink">{{ ticket.description }}</p>
         </section>
 
         <AssistPanel :key="ticket.id" :ticket-id="ticket.id" @insert="onInsertDraft" />
 
         <section aria-labelledby="activity-heading" class="space-y-4">
-          <h3 id="activity-heading" class="text-sm font-semibold text-slate-900">Activity</h3>
+          <h3 id="activity-heading" class="text-body font-semibold text-ink">Activity</h3>
           <ActivityTimeline :comments="ticket.comments" :history="ticket.history" :now="now" />
           <CommentComposer
             ref="composer"

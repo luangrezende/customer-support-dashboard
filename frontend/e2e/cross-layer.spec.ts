@@ -73,8 +73,8 @@ test.describe('list, drawer and overview stay consistent', () => {
     await expect(page).toHaveURL(`/tickets/${ticket.id}?status=Open&priority=High`)
     await expect(page.getByRole('dialog', { name: ticket.title })).toBeVisible()
     const filters = page.getByRole('search')
-    await expect(filters.getByRole('button', { name: 'Status: 1 selected' })).toHaveText('Open')
-    await expect(filters.getByRole('button', { name: 'Priority: 1 selected' })).toHaveText('High')
+    await expect(filters.getByRole('button', { name: 'Status: 1 selected' })).toHaveText('Status: Open')
+    await expect(filters.getByRole('button', { name: 'Priority: 1 selected' })).toHaveText('Priority: High')
     await expect(ticketRow(page, ticket.id)).toBeVisible()
     for (const row of await ticketRows(page).all()) {
       await expect(row).toContainText('High')

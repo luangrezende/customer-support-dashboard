@@ -19,17 +19,17 @@ const emit = defineEmits<{ open: [id: number]; toggle: [id: number] }>()
 </script>
 
 <template>
-  <ul class="divide-y divide-slate-100" :aria-busy="busy || undefined" :class="{ 'opacity-60': busy }" aria-label="Tickets">
+  <ul class="divide-y divide-line" :aria-busy="busy || undefined" :class="{ 'opacity-60': busy }" aria-label="Tickets">
     <li
       v-for="ticket in tickets"
       :key="ticket.id"
       class="flex gap-1 py-2 pr-4 pl-1"
-      :class="{ 'bg-indigo-50': ticket.id === openId, 'bg-slate-50': selectedIds.has(ticket.id) && ticket.id !== openId }"
+      :class="{ 'bg-accent-soft': ticket.id === openId, 'bg-sunken': selectedIds.has(ticket.id) && ticket.id !== openId }"
     >
       <label class="flex size-11 shrink-0 cursor-pointer items-center justify-center">
         <input
           type="checkbox"
-          class="size-4 accent-indigo-600"
+          class="size-4 accent-accent"
           :aria-label="`Select ticket ${ticketNumber(ticket.id)}`"
           :checked="selectedIds.has(ticket.id)"
           @change="emit('toggle', ticket.id)"
@@ -43,20 +43,20 @@ const emit = defineEmits<{ open: [id: number]; toggle: [id: number] }>()
           :aria-current="ticket.id === openId ? 'true' : undefined"
           @click="emit('open', ticket.id)"
         >
-          <span class="block text-xs text-slate-600">
+          <span class="block text-label text-ink-muted">
             <span class="font-mono">{{ ticketNumber(ticket.id) }}</span>
             <template v-if="ticket.customerName ?? ticket.customerEmail">
               · {{ ticket.customerName ?? ticket.customerEmail }}
             </template>
           </span>
-          <span class="mt-0.5 block font-medium text-slate-900">{{ ticket.title }}</span>
+          <span class="mt-0.5 block font-medium text-ink">{{ ticket.title }}</span>
         </button>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <StatusBadge :status="ticket.status" />
           <PriorityLabel :priority="ticket.priority" />
           <SlaBadge :created-at="ticket.createdAt" :due-at="ticket.dueAt" :resolved-at="ticket.resolvedAt" :now="now" />
         </div>
-        <div class="flex items-center justify-between gap-3 text-xs text-slate-600">
+        <div class="flex items-center justify-between gap-3 text-label text-ink-muted">
           <AssigneeLabel :name="ticket.assignee" />
           <time :datetime="ticket.createdAt" :title="formatDateTime(ticket.createdAt)">
             Created {{ formatRelativeTime(ticket.createdAt, now) }}

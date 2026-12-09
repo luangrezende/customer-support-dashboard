@@ -39,7 +39,7 @@ const assigneeOptions = () =>
 
 <template>
   <div class="grid grid-cols-2 gap-3" :aria-busy="disabled || undefined">
-    <label class="text-xs font-medium text-slate-600">
+    <label class="text-label font-medium text-ink-muted">
       Status
       <BaseSelect
         class="mt-1"
@@ -50,7 +50,7 @@ const assigneeOptions = () =>
         <option v-for="status in TICKET_STATUSES" :key="status" :value="status">{{ STATUS_META[status].label }}</option>
       </BaseSelect>
     </label>
-    <label class="text-xs font-medium text-slate-600">
+    <label class="text-label font-medium text-ink-muted">
       Priority
       <BaseSelect
         class="mt-1"
@@ -63,7 +63,7 @@ const assigneeOptions = () =>
         </option>
       </BaseSelect>
     </label>
-    <label class="text-xs font-medium text-slate-600">
+    <label class="text-label font-medium text-ink-muted">
       Assignee
       <BaseSelect
         class="mt-1"
@@ -75,7 +75,7 @@ const assigneeOptions = () =>
         <option v-for="person in assigneeOptions()" :key="person" :value="person">{{ person }}</option>
       </BaseSelect>
     </label>
-    <label class="text-xs font-medium text-slate-600">
+    <label class="text-label font-medium text-ink-muted">
       Category
       <BaseSelect
         class="mt-1"

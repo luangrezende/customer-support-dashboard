@@ -23,7 +23,7 @@ defineExpose({ focus: () => textarea.value?.focus() })
 
 <template>
   <form class="space-y-2" @submit.prevent="submit">
-    <label :for="id" class="text-sm font-medium text-slate-800">Add a comment</label>
+    <label :for="id" class="text-body font-medium text-ink">Add a comment</label>
     <textarea
       :id="id"
       ref="textarea"
@@ -37,7 +37,7 @@ defineExpose({ focus: () => textarea.value?.focus() })
       @keydown.enter.meta.exact.prevent="submit"
     />
     <div class="flex items-center justify-between gap-3">
-      <p :id="`${id}-hint`" class="text-xs text-slate-600">
+      <p :id="`${id}-hint`" class="text-label text-ink-muted">
         As {{ author }} ·
         <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">Enter</kbd> to send
         <span v-if="body.length >= COUNTER_FROM"> · {{ MAX_LENGTH - body.length }} characters left</span>

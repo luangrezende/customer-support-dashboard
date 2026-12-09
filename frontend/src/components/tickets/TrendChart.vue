@@ -27,19 +27,19 @@ const totals = computed(() =>
 </script>
 
 <template>
-  <section aria-labelledby="trend-heading" class="rounded-lg border border-slate-200 bg-white p-4">
+  <section aria-labelledby="trend-heading" class="rounded-panel border border-line bg-surface p-4">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="trend-heading" class="text-sm font-semibold text-slate-900">Last 7 days</h2>
-      <p class="flex items-center gap-3 text-xs text-slate-600">
+      <h2 id="trend-heading" class="text-body font-semibold text-ink">Last 7 days</h2>
+      <p class="flex items-center gap-3 text-label text-ink-muted">
         <span class="inline-flex items-center gap-1">
-          <span class="size-2 rounded-sm bg-indigo-600" aria-hidden="true" />Created {{ totals.created }}
+          <span class="size-2 rounded-sm bg-ink-faint" aria-hidden="true" />Created {{ totals.created }}
         </span>
         <span class="inline-flex items-center gap-1">
-          <span class="size-2 rounded-sm bg-emerald-300" aria-hidden="true" />Resolved {{ totals.resolved }}
+          <span class="size-2 rounded-sm bg-accent" aria-hidden="true" />Resolved {{ totals.resolved }}
         </span>
       </p>
     </div>
-    <p v-if="points.length === 0" class="mt-3 text-sm text-slate-600">No activity yet.</p>
+    <p v-if="points.length === 0" class="mt-3 text-body text-ink-muted">No activity yet.</p>
     <template v-else>
       <ol
         class="mt-4 grid gap-1"
@@ -47,17 +47,17 @@ const totals = computed(() =>
         aria-hidden="true"
       >
         <li v-for="point in points" :key="point.date" class="flex flex-col items-center">
-          <div class="flex h-24 w-full items-end justify-center gap-0.5 border-b border-slate-200">
+          <div class="flex h-24 w-full items-end justify-center gap-0.5 border-b border-line">
             <div class="flex h-full w-4 flex-col justify-end">
-              <span class="text-center text-xs leading-4 text-slate-700 tabular-nums">{{ point.created }}</span>
-              <span class="rounded-t-sm bg-indigo-600" :style="{ height: height(point.created) }" />
+              <span class="text-center text-label leading-4 text-ink-muted tabular-nums">{{ point.created }}</span>
+              <span class="rounded-t-sm bg-ink-faint" :style="{ height: height(point.created) }" />
             </div>
             <div class="flex h-full w-4 flex-col justify-end">
-              <span class="text-center text-xs leading-4 text-slate-700 tabular-nums">{{ point.resolved }}</span>
-              <span class="rounded-t-sm bg-emerald-300" :style="{ height: height(point.resolved) }" />
+              <span class="text-center text-label leading-4 text-ink-muted tabular-nums">{{ point.resolved }}</span>
+              <span class="rounded-t-sm bg-accent" :style="{ height: height(point.resolved) }" />
             </div>
           </div>
-          <span class="mt-1 text-xs text-slate-600">{{ dayLabel(point.date) }}</span>
+          <span class="mt-1 text-label text-ink-muted">{{ dayLabel(point.date) }}</span>
         </li>
       </ol>
       <table class="sr-only">

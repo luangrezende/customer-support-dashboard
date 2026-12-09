@@ -28,9 +28,9 @@ const assigneeItems = computed(() => [
   <div
     role="region"
     aria-label="Bulk actions"
-    class="flex flex-col gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center"
+    class="flex flex-col gap-2 border-b border-accent-line bg-accent-soft px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center"
   >
-    <p class="text-sm font-medium text-indigo-900" aria-live="polite">
+    <p class="text-body font-medium text-accent" aria-live="polite">
       {{ count }} {{ count === 1 ? 'ticket' : 'tickets' }} selected
     </p>
     <div class="grid grid-cols-1 gap-2 sm:flex sm:items-center">

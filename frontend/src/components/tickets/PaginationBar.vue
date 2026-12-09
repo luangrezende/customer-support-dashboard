@@ -28,10 +28,10 @@ const range = computed(() => {
 </script>
 
 <template>
-  <nav aria-label="Pagination" class="flex flex-wrap items-center gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+  <nav aria-label="Pagination" class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-body text-ink-muted">
     <p>
-      Showing <span class="font-medium text-slate-900 tabular-nums">{{ range }}</span> of
-      <span class="font-medium text-slate-900 tabular-nums">{{ total }}</span>
+      Showing <span class="font-medium text-ink tabular-nums">{{ range }}</span> of
+      <span class="font-medium text-ink tabular-nums">{{ total }}</span>
       {{ total === 1 ? 'ticket' : 'tickets' }}
     </p>
     <div class="flex items-center gap-2">

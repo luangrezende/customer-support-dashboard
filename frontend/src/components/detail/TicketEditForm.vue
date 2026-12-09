@@ -98,7 +98,7 @@ async function submit(): Promise<void> {
 
 <template>
   <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
-    <p v-if="formError" role="alert" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+    <p v-if="formError" role="alert" class="rounded-control border border-breach/25 bg-breach-soft px-3 py-2 text-body text-breach">
       {{ formError }}
     </p>
     <FormField v-slot="{ control }" label="Title" :error="errors.title">

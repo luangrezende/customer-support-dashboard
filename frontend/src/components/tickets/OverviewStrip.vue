@@ -30,7 +30,7 @@ const tiles = computed<Tile[]>(() => {
       hint: 'Breached, at risk or unowned high',
       value: (o) => o.needsAttention,
       filter: { ...ATTENTION_VIEW },
-      alert: 'text-red-700',
+      alert: 'text-breach',
     },
     { label: 'Open', hint: 'Waiting for a first response', value: (o) => o.open, filter: { status: ['Open'] } },
     { label: 'In progress', hint: 'Being worked on', value: (o) => o.inProgress, filter: { status: ['InProgress'] } },
@@ -45,14 +45,14 @@ const tiles = computed<Tile[]>(() => {
       hint: 'Under 25% of SLA time left',
       value: (o) => o.atRisk,
       filter: { sla: ['atRisk'] },
-      alert: 'text-amber-700',
+      alert: 'text-risk',
     },
     {
       label: 'Breached',
       hint: 'Past the SLA, unresolved',
       value: (o) => o.breached,
       filter: { ...ACTIVE, sla: ['breached'] },
-      alert: 'text-red-700',
+      alert: 'text-breach',
     },
     {
       label: 'Unassigned',
@@ -93,21 +93,21 @@ function target(tile: Tile) {
       <li v-for="tile in tiles" :key="tile.label" class="w-36 shrink-0 snap-start sm:w-auto">
         <RouterLink
           :to="target(tile)"
-          class="flex h-full flex-col rounded-lg border bg-white px-3.5 py-3 hover:border-slate-400"
-          :class="isActive(tile) ? 'border-indigo-600 ring-1 ring-indigo-600' : 'border-slate-200'"
+          class="flex h-full flex-col rounded-panel border bg-surface px-3.5 py-3 hover:border-ink-faint"
+          :class="isActive(tile) ? 'border-accent ring-1 ring-accent' : 'border-line'"
           :aria-current="isActive(tile) ? 'true' : undefined"
         >
-          <span class="text-xs font-medium text-slate-600">{{ tile.label }}</span>
+          <span class="text-label font-medium text-ink-muted">{{ tile.label }}</span>
           <span
-            class="mt-1 text-2xl font-semibold tabular-nums"
-            :class="overview && tile.alert && tile.value(overview) > 0 ? tile.alert : 'text-slate-900'"
+            class="mt-1 text-figure font-semibold tabular-nums"
+            :class="overview && tile.alert && tile.value(overview) > 0 ? tile.alert : 'text-ink'"
           >
             <template v-if="overview">{{ tile.value(overview) }}</template>
-            <span v-else class="inline-block h-7 w-8 rounded bg-slate-100 align-middle">
+            <span v-else class="inline-block h-7 w-8 rounded bg-sunken align-middle">
               <span class="sr-only">Loading</span>
             </span>
           </span>
-          <span class="mt-0.5 text-xs text-slate-600">{{ tile.hint }}</span>
+          <span class="mt-0.5 text-label text-ink-muted">{{ tile.hint }}</span>
         </RouterLink>
       </li>
     </ul>

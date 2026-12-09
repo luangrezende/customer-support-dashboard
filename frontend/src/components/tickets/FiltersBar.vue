@@ -117,10 +117,10 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 border-b border-slate-200 p-3 lg:flex-row lg:flex-wrap lg:items-center" role="search">
+  <div class="flex flex-col gap-2 border-b border-line p-3 lg:flex-row lg:flex-wrap lg:items-center" role="search">
     <div class="relative lg:w-72">
       <label for="ticket-search" class="sr-only">Search tickets</label>
-      <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+      <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
       <input
         id="ticket-search"
         ref="searchInput"
@@ -148,7 +148,7 @@ defineExpose({
       <li v-for="chip in dateChips" :key="chip.key">
         <button
           type="button"
-          class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 text-sm text-indigo-800 hover:bg-indigo-100 sm:min-h-8"
+          class="inline-flex min-h-control-sm items-center gap-1.5 rounded-full border border-accent-line bg-accent-soft px-3 text-label font-medium text-accent hover:border-accent"
           :aria-label="`Remove filter: ${chip.label}`"
           @click="emit('update', { [chip.key]: null })"
         >
@@ -163,7 +163,7 @@ defineExpose({
         <FilterX class="size-4" aria-hidden="true" />
         Clear filters
       </BaseButton>
-      <div class="ml-auto flex items-center gap-2 text-sm text-slate-600 lg:ml-0">
+      <div class="ml-auto flex items-center gap-2 text-body text-ink-muted lg:ml-0">
         <span aria-hidden="true">Sort by</span>
         <SelectMenu v-model="sort" label="Sort by" :options="sortOptions" />
       </div>

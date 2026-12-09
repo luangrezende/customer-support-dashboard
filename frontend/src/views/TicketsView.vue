@@ -123,7 +123,7 @@ useKeyboardShortcuts({
   <div class="min-h-dvh">
     <a
       href="#ticket-queue"
-      class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-indigo-700 focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-indigo-600"
+      class="sr-only z-50 rounded-control bg-surface px-3 py-2 text-body font-medium text-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-accent"
     >
       Skip to tickets
     </a>
@@ -132,10 +132,10 @@ useKeyboardShortcuts({
     <main class="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
       <div class="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">Tickets</h1>
-          <p class="mt-0.5 text-sm text-slate-600">What needs a response, who is on it and what is about to slip.</p>
+          <h1 class="text-heading font-semibold tracking-tight text-ink">Tickets</h1>
+          <p class="mt-0.5 text-body text-ink-muted">What needs a response, who is on it and what is about to slip.</p>
         </div>
-        <p v-if="updatedText" class="text-xs text-slate-600">{{ updatedText }}</p>
+        <p v-if="updatedText" class="text-label text-ink-muted">{{ updatedText }}</p>
       </div>
 
       <OverviewStrip :overview="overview" :query="query" :now="now" />
@@ -149,7 +149,7 @@ useKeyboardShortcuts({
         id="ticket-queue"
         tabindex="-1"
         aria-labelledby="queue-heading"
-        class="scroll-mt-20 rounded-lg border border-slate-200 bg-white"
+        class="scroll-mt-20 rounded-panel border border-line bg-surface"
       >
         <h2 id="queue-heading" class="sr-only">Ticket queue</h2>
         <QueueViews :query="query" :attention-count="overview?.needsAttention ?? null" />

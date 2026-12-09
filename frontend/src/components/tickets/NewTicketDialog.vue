@@ -127,15 +127,15 @@ async function submit(): Promise<void> {
 <template>
   <AppDialog :open="open" labelledby="new-ticket-title" wide @close="requestClose">
     <form ref="form" novalidate @submit.prevent="submit">
-      <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <h2 id="new-ticket-title" class="text-base font-semibold text-slate-900">New ticket</h2>
+      <header class="flex items-center justify-between border-b border-line px-5 py-4">
+        <h2 id="new-ticket-title" class="text-title font-semibold text-ink">New ticket</h2>
         <BaseButton size="sm" variant="ghost" aria-label="Close" @click="requestClose">
           <X class="size-4" aria-hidden="true" />
         </BaseButton>
       </header>
 
       <div class="space-y-4 px-5 py-4">
-        <p v-if="formError" role="alert" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p v-if="formError" role="alert" class="rounded-control border border-breach/25 bg-breach-soft px-3 py-2 text-body text-breach">
           {{ formError }}
         </p>
         <FormField v-slot="{ control }" label="Title" :error="errors.title">
@@ -172,9 +172,9 @@ async function submit(): Promise<void> {
           </FormField>
         </div>
 
-        <div class="rounded-lg border border-slate-200 p-3">
+        <div class="rounded-panel border border-line p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-sm text-slate-700">Not sure how to classify it?</p>
+            <p class="text-body text-ink-muted">Not sure how to classify it?</p>
             <BaseButton size="sm" :disabled="!canSuggest" :loading="triage.running.value" @click="suggest">
               <LoaderCircle v-if="triage.running.value" class="size-4 motion-safe:animate-spin" aria-hidden="true" />
               <Sparkles v-else class="size-4" aria-hidden="true" />
@@ -182,17 +182,17 @@ async function submit(): Promise<void> {
             </BaseButton>
           </div>
           <div aria-live="polite">
-            <p v-if="triage.error.value" role="alert" class="mt-2 text-sm text-red-700">{{ triage.error.value }}</p>
-            <div v-else-if="triage.data.value" class="mt-3 space-y-2 border-t border-slate-200 pt-3 text-sm">
+            <p v-if="triage.error.value" role="alert" class="mt-2 text-body text-breach">{{ triage.error.value }}</p>
+            <div v-else-if="triage.data.value" class="mt-3 space-y-2 border-t border-line pt-3 text-body">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-slate-900">
+                <span class="font-medium text-ink">
                   Suggested: {{ PRIORITY_META[triage.data.value.priority].label }} priority,
                   {{ CATEGORY_LABELS[triage.data.value.category] }}
                 </span>
-                <span class="text-slate-600">· customer seems {{ triage.data.value.sentiment }}</span>
+                <span class="text-ink-muted">· customer seems {{ triage.data.value.sentiment }}</span>
                 <SourcePill :source="triage.data.value.source" />
               </div>
-              <p class="text-slate-700">{{ triage.data.value.rationale }}</p>
+              <p class="text-ink-muted">{{ triage.data.value.rationale }}</p>
               <BaseButton size="sm" variant="secondary" :disabled="suggestionApplied" @click="applySuggestion">
                 {{ suggestionApplied ? 'Applied' : 'Apply suggestion' }}
               </BaseButton>
@@ -224,7 +224,7 @@ async function submit(): Promise<void> {
         </div>
       </div>
 
-      <footer class="flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-4 sm:flex-row sm:justify-end">
+      <footer class="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
         <BaseButton :disabled="saving" @click="requestClose">Cancel</BaseButton>
         <BaseButton type="submit" variant="primary" :loading="saving">Create ticket</BaseButton>
       </footer>

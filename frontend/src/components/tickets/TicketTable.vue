@@ -67,20 +67,20 @@ function onRowClick(id: number, event: MouseEvent): void {
 <template>
   <div class="overflow-x-auto">
     <table
-      class="w-full min-w-[900px] table-fixed border-collapse text-sm"
+      class="w-full min-w-[900px] table-fixed border-collapse text-body"
       :aria-busy="busy || undefined"
       :class="{ 'opacity-60': busy }"
     >
       <caption class="sr-only">
         Tickets
       </caption>
-      <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-600">
+      <thead class="border-b border-line bg-surface text-left text-label font-medium text-ink-muted">
         <tr>
           <th scope="col" class="w-12 pl-1.5">
             <label class="inline-flex p-2.5 pointer-coarse:p-3.5">
               <input
                 type="checkbox"
-                class="size-4 accent-indigo-600"
+                class="size-4 accent-accent"
                 aria-label="Select all tickets on this page"
                 :checked="allSelected"
                 :indeterminate="!allSelected && someSelected"
@@ -99,14 +99,14 @@ function onRowClick(id: number, event: MouseEvent): void {
             <button
               v-if="column.sortField"
               type="button"
-              class="-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-900 pointer-coarse:min-h-11"
+              class="-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-ink pointer-coarse:min-h-11"
               @click="emit('sort', column.sortField)"
             >
               {{ column.label }}
               <component
                 :is="sortIcon(column.sortField)"
                 class="size-3.5"
-                :class="sort === column.sortField ? 'text-slate-900' : 'text-slate-400'"
+                :class="sort === column.sortField ? 'text-ink' : 'text-ink-faint'"
                 aria-hidden="true"
               />
             </button>
@@ -114,14 +114,14 @@ function onRowClick(id: number, event: MouseEvent): void {
           </th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100">
+      <tbody class="divide-y divide-line">
         <tr
           v-for="ticket in tickets"
           :key="ticket.id"
-          class="cursor-pointer hover:bg-slate-50"
+          class="cursor-pointer hover:bg-sunken"
           :class="{
-            'bg-indigo-50 hover:bg-indigo-50': ticket.id === openId,
-            'bg-slate-50': selectedIds.has(ticket.id) && ticket.id !== openId,
+            'bg-accent-soft hover:bg-accent-soft': ticket.id === openId,
+            'bg-sunken': selectedIds.has(ticket.id) && ticket.id !== openId,
           }"
           @click="onRowClick(ticket.id, $event)"
         >
@@ -129,33 +129,33 @@ function onRowClick(id: number, event: MouseEvent): void {
             <label class="inline-flex cursor-pointer p-2.5 pointer-coarse:p-3.5">
               <input
                 type="checkbox"
-                class="size-4 accent-indigo-600"
+                class="size-4 accent-accent"
                 :aria-label="`Select ticket ${ticketNumber(ticket.id)}`"
                 :checked="selectedIds.has(ticket.id)"
                 @change="emit('toggle', ticket.id)"
               />
             </label>
           </td>
-          <td class="px-3 py-3 font-mono text-xs text-slate-600 tabular-nums">{{ ticketNumber(ticket.id) }}</td>
+          <td class="px-3 py-3 font-mono text-label text-ink-muted tabular-nums">{{ ticketNumber(ticket.id) }}</td>
           <td class="min-w-0 px-3 py-2.5">
             <div class="flex min-w-0 items-center gap-2">
               <button
                 type="button"
-                class="min-w-0 truncate rounded text-left font-medium text-slate-900 hover:underline pointer-coarse:min-h-11"
+                class="min-w-0 truncate rounded text-left font-medium text-ink hover:underline pointer-coarse:min-h-11"
                 :data-ticket-title="ticket.id"
                 :aria-current="ticket.id === openId ? 'true' : undefined"
                 @click="emit('open', ticket.id)"
               >
                 {{ ticket.title }}
               </button>
-              <span v-if="ticket.commentCount" class="inline-flex shrink-0 items-center gap-0.5 text-xs text-slate-600">
+              <span v-if="ticket.commentCount" class="inline-flex shrink-0 items-center gap-0.5 text-label text-ink-muted">
                 <MessageSquare class="size-3" aria-hidden="true" />
                 {{ ticket.commentCount }}
                 <span class="sr-only">{{ ticket.commentCount === 1 ? 'comment' : 'comments' }}</span>
               </span>
             </div>
-            <p v-if="ticket.customerName" class="mt-0.5 truncate text-xs text-slate-700">{{ ticket.customerName }}</p>
-            <p v-if="ticket.customerEmail" class="truncate text-xs text-slate-600">{{ ticket.customerEmail }}</p>
+            <p v-if="ticket.customerName" class="mt-0.5 truncate text-label text-ink-muted">{{ ticket.customerName }}</p>
+            <p v-if="ticket.customerEmail" class="truncate text-label text-ink-muted">{{ ticket.customerEmail }}</p>
           </td>
           <td class="px-3 py-3"><StatusBadge :status="ticket.status" /></td>
           <td class="px-3 py-3"><PriorityLabel :priority="ticket.priority" /></td>
@@ -163,12 +163,12 @@ function onRowClick(id: number, event: MouseEvent): void {
           <td class="px-3 py-3">
             <SlaBadge :created-at="ticket.createdAt" :due-at="ticket.dueAt" :resolved-at="ticket.resolvedAt" :now="now" />
           </td>
-          <td class="px-3 py-3 text-slate-600">
+          <td class="px-3 py-3 text-ink-muted">
             <time :datetime="ticket.createdAt" :title="formatDateTime(ticket.createdAt)">
               {{ formatRelativeTime(ticket.createdAt, now) }}
             </time>
           </td>
-          <td class="px-3 py-3 text-slate-600">
+          <td class="px-3 py-3 text-ink-muted">
             <time :datetime="ticket.updatedAt" :title="formatDateTime(ticket.updatedAt)">
               {{ formatRelativeTime(ticket.updatedAt, now) }}
             </time>

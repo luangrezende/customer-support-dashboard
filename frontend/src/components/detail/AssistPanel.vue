@@ -26,9 +26,9 @@ async function copyDraft(): Promise<void> {
 </script>
 
 <template>
-  <section aria-labelledby="assist-heading" class="rounded-lg border border-slate-200">
-    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3">
-      <h3 id="assist-heading" class="mr-auto text-sm font-semibold text-slate-900">Assist</h3>
+  <section aria-labelledby="assist-heading" class="rounded-panel border border-line">
+    <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+      <h3 id="assist-heading" class="mr-auto text-body font-semibold text-ink">Assist</h3>
       <BaseButton size="sm" :loading="summary.running.value" @click="summary.run()">
         <LoaderCircle v-if="summary.running.value" class="size-4 motion-safe:animate-spin" aria-hidden="true" />
         {{ summary.data.value ? 'Summarize again' : 'Summarize' }}
@@ -39,28 +39,28 @@ async function copyDraft(): Promise<void> {
       </BaseButton>
     </div>
 
-    <div class="space-y-4 px-4 py-3 text-sm" aria-live="polite">
-      <p v-if="!summary.data.value && !reply.data.value && !summary.error.value && !reply.error.value" class="text-slate-600">
+    <div class="space-y-4 px-4 py-3 text-body" aria-live="polite">
+      <p v-if="!summary.data.value && !reply.data.value && !summary.error.value && !reply.error.value" class="text-ink-muted">
         Get a short summary with a suggested next step, or a reply draft you can edit before sending.
       </p>
 
-      <p v-if="summary.error.value" role="alert" class="text-red-700">{{ summary.error.value }}</p>
+      <p v-if="summary.error.value" role="alert" class="text-breach">{{ summary.error.value }}</p>
       <div v-if="summary.data.value" class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="text-xs font-semibold tracking-wide text-slate-600 uppercase">Summary</h4>
+          <h4 class="text-label font-semibold tracking-wide text-ink-muted uppercase">Summary</h4>
           <SourcePill :source="summary.data.value.source" />
         </div>
-        <p class="text-slate-800">{{ summary.data.value.summary }}</p>
-        <p class="text-slate-800"><span class="font-medium">Next step:</span> {{ summary.data.value.nextStep }}</p>
+        <p class="text-ink">{{ summary.data.value.summary }}</p>
+        <p class="text-ink"><span class="font-medium">Next step:</span> {{ summary.data.value.nextStep }}</p>
       </div>
 
-      <p v-if="reply.error.value" role="alert" class="text-red-700">{{ reply.error.value }}</p>
+      <p v-if="reply.error.value" role="alert" class="text-breach">{{ reply.error.value }}</p>
       <div v-if="reply.data.value" class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="text-xs font-semibold tracking-wide text-slate-600 uppercase">Suggested reply</h4>
+          <h4 class="text-label font-semibold tracking-wide text-ink-muted uppercase">Suggested reply</h4>
           <SourcePill :source="reply.data.value.source" />
         </div>
-        <p class="rounded-md bg-slate-50 p-3 whitespace-pre-wrap text-slate-800">{{ reply.data.value.draft }}</p>
+        <p class="rounded-control bg-sunken p-3 whitespace-pre-wrap text-ink">{{ reply.data.value.draft }}</p>
         <div class="flex gap-2">
           <BaseButton size="sm" @click="emit('insert', reply.data.value.draft)">
             <CornerDownLeft class="size-4" aria-hidden="true" />
