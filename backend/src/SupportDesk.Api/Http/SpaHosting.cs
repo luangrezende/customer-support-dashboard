@@ -6,7 +6,8 @@ internal static class SpaHosting
 {
     public static void UseSpaHosting(this WebApplication app)
     {
-        app.UseDefaultFiles();
+        var index = app.Environment.WebRootFileProvider.GetFileInfo("index.html");
+
         app.UseStaticFiles(new StaticFileOptions
         {
             // Vite fingerprints everything under /assets, so those files never change at the same URL.
@@ -19,18 +20,23 @@ internal static class SpaHosting
             },
         });
 
-        // Client-side routes such as /tickets/42 load the app, while an unknown /api path keeps its problem+json 404.
-        app.MapFallback(async context =>
+        // A page load of a client-side route such as /tickets/42 gets the app. Only requests no endpoint matched
+        // reach this point, so API routes keep their 404 and 405 problem responses.
+        app.Use(async (context, next) =>
         {
-            if (context.Request.Path.StartsWithSegments("/api"))
+            var request = context.Request;
+            if (context.GetEndpoint() is not null
+                || !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
+                || request.Path.StartsWithSegments("/api")
+                || Path.HasExtension(request.Path.Value))
             {
-                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                await next(context);
                 return;
             }
 
             context.Response.ContentType = "text/html; charset=utf-8";
             context.Response.Headers[HeaderNames.CacheControl] = "no-cache";
-            await context.Response.SendFileAsync(app.Environment.WebRootFileProvider.GetFileInfo("index.html"));
+            await context.Response.SendFileAsync(index, context.RequestAborted);
         });
     }
 }

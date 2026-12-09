@@ -21,6 +21,67 @@ public sealed class HardeningApiTests
         Assert.Equal("nosniff", Header(response, "X-Content-Type-Options"));
         Assert.Equal("DENY", Header(response, "X-Frame-Options"));
         Assert.Equal("no-referrer", Header(response, "Referrer-Policy"));
+        Assert.Contains("camera=()", Header(response, "Permissions-Policy"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("br")]
+    [InlineData("gzip")]
+    public async Task Api_responses_are_compressed_when_the_client_accepts_it(string encoding)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/team");
+        request.Headers.Add("Accept-Encoding", encoding);
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(encoding, response.Content.Headers.ContentEncoding.Single());
+    }
+
+    [Fact]
+    public async Task Api_responses_are_never_stored()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/tickets");
+
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Theory]
+    [InlineData("Production", true)]
+    [InlineData("Development", false)]
+    public async Task A_same_origin_content_security_policy_is_sent_outside_development(string environment, bool expected)
+    {
+        using var factory = new EnvironmentFactory(environment);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = SecureHost });
+
+        var policy = Header(await client.GetAsync("/api/tickets"), "Content-Security-Policy");
+
+        Assert.Equal(expected, policy is not null);
+        if (expected)
+        {
+            Assert.Contains("script-src 'self'", policy, StringComparison.Ordinal);
+            Assert.Contains("frame-ancestors 'none'", policy, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("Production", false)]
+    [InlineData("Development", true)]
+    public async Task Only_development_allows_the_vite_dev_server_origin(string environment, bool allowed)
+    {
+        using var factory = new EnvironmentFactory(environment);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = SecureHost });
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/tickets");
+        preflight.Headers.Add("Origin", "http://localhost:5173");
+        preflight.Headers.Add("Access-Control-Request-Method", "PATCH");
+
+        var response = await client.SendAsync(preflight);
+
+        Assert.Equal(allowed, response.Headers.Contains("Access-Control-Allow-Origin"));
     }
 
     [Theory]
