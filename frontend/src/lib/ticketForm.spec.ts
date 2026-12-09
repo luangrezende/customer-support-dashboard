@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearedContactErrors, fieldErrorsFromServer, validateTicketForm } from './ticketForm'
+import { clearedContactErrors, fieldErrorsFromServer, formValuesFrom, validateTicketForm } from './ticketForm'
 
 const valid = {
   title: 'Invoice shows the wrong VAT',
@@ -22,6 +22,10 @@ describe('validateTicketForm', () => {
     expect(validateTicketForm({ ...valid, customerName: ' ' }).customerEmail).toBe('Add a customer name or email.')
   })
 
+  it('can leave the name-or-email rule to the caller', () => {
+    expect(validateTicketForm({ ...valid, customerName: '' }, { requireContact: false })).toEqual({})
+  })
+
   it('rejects a malformed email', () => {
     expect(validateTicketForm({ ...valid, customerEmail: 'lena@' }).customerEmail).toBe('Enter a valid email address.')
   })
@@ -36,14 +40,30 @@ describe('fieldErrorsFromServer', () => {
   })
 })
 
+describe('formValuesFrom', () => {
+  it('turns a missing name or email into an empty field', () => {
+    const ticket = { title: 'A title', description: 'Body', customerName: null, customerEmail: 'a@b.co' }
+
+    expect(formValuesFrom(ticket)).toEqual({ title: 'A title', description: 'Body', customerName: '', customerEmail: 'a@b.co' })
+  })
+})
+
 describe('clearedContactErrors', () => {
-  it('rejects clearing a contact field the update would blank', () => {
-    expect(clearedContactErrors({ customerName: '' }).customerName).toMatch(/cannot be removed/)
-    expect(clearedContactErrors({ customerEmail: '' }).customerEmail).toMatch(/cannot be removed/)
+  it('allows clearing one field while the other stays', () => {
+    expect(clearedContactErrors({ customerName: null }, { customerName: '', customerEmail: 'a@b.co' })).toEqual({})
+    expect(clearedContactErrors({ customerEmail: null }, { customerName: 'Ana', customerEmail: '' })).toEqual({})
   })
 
-  it('allows changing a field or leaving it out', () => {
-    expect(clearedContactErrors({ customerName: 'Ana' })).toEqual({})
-    expect(clearedContactErrors({})).toEqual({})
+  it('rejects clearing the last way to reach the customer', () => {
+    expect(clearedContactErrors({ customerName: null }, { customerName: '', customerEmail: '' })).toEqual({
+      customerEmail: 'Keep a customer name or an email.',
+    })
+    expect(clearedContactErrors({ customerName: null, customerEmail: null }, { customerName: ' ', customerEmail: '' }))
+      .toHaveProperty('customerEmail', 'Keep a customer name or an email.')
+  })
+
+  it('does not block an edit that clears nothing', () => {
+    expect(clearedContactErrors({ customerName: 'Ana' }, { customerName: 'Ana', customerEmail: '' })).toEqual({})
+    expect(clearedContactErrors({}, { customerName: '', customerEmail: '' })).toEqual({})
   })
 })

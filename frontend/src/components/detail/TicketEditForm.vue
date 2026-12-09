@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import FormField from '@/components/ui/FormField.vue'
+import { useRefreshHold } from '@/composables/useRefreshHold'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
   clearedContactErrors,
   fieldErrorsFromServer,
+  formValuesFrom,
   TICKET_LIMITS,
   trimValues,
   validateTicketForm,
@@ -22,12 +24,11 @@ const emit = defineEmits<{ saved: []; cancel: [] }>()
 const detail = useTicketDetailStore()
 const toasts = useToastStore()
 
-const values = reactive<TicketFormValues>({
-  title: props.ticket.title,
-  description: props.ticket.description,
-  customerName: props.ticket.customerName ?? '',
-  customerEmail: props.ticket.customerEmail ?? '',
-})
+const FIELDS = ['title', 'description', 'customerName', 'customerEmail'] as const
+
+/** What the server had when the form was last aligned with it; edits are measured against this. */
+const base = reactive<TicketFormValues>(formValuesFrom(props.ticket))
+const values = reactive<TicketFormValues>({ ...base })
 const errors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
 const saving = ref(false)
@@ -36,23 +37,39 @@ const titleInput = useTemplateRef<HTMLInputElement>('titleInput')
 
 onMounted(() => titleInput.value?.focus())
 
-/** PATCH carries only what changed, so a concurrent edit to another field is not overwritten. */
+// After a reload the fields the user did not touch follow the server; the ones they edited stay as typed.
+watch(
+  () => props.ticket,
+  (next) => {
+    const fresh = formValuesFrom(next)
+    for (const field of FIELDS) {
+      if (values[field].trim() === base[field]) values[field] = fresh[field]
+    }
+    Object.assign(base, fresh)
+  },
+)
+
+/** PATCH carries only what changed, so a concurrent edit to another field is not overwritten. Clearing a contact field sends null. */
 function changedFields(): TicketChanges {
   const next = trimValues(values)
   const changes: TicketChanges = {}
-  if (next.title !== props.ticket.title) changes.title = next.title
-  if (next.description !== props.ticket.description) changes.description = next.description
-  if (next.customerName !== (props.ticket.customerName ?? '')) changes.customerName = next.customerName
-  if (next.customerEmail !== (props.ticket.customerEmail ?? '')) changes.customerEmail = next.customerEmail
+  if (next.title !== base.title) changes.title = next.title
+  if (next.description !== base.description) changes.description = next.description
+  if (next.customerName !== base.customerName) changes.customerName = next.customerName || null
+  if (next.customerEmail !== base.customerEmail) changes.customerEmail = next.customerEmail || null
   return changes
 }
 
-defineExpose({ isDirty: () => Object.keys(changedFields()).length > 0 })
+const dirty = computed(() => Object.keys(changedFields()).length > 0)
+useRefreshHold(() => dirty.value)
+
+defineExpose({ isDirty: () => dirty.value })
 
 async function submit(): Promise<void> {
+  if (detail.locked) return
   formError.value = null
   const changes = changedFields()
-  errors.value = { ...validateTicketForm(values), ...clearedContactErrors(changes) }
+  errors.value = { ...validateTicketForm(values, { requireContact: false }), ...clearedContactErrors(changes, values) }
   if (Object.keys(errors.value).length > 0) {
     void focusFirstInvalid(form.value)
     return
@@ -70,9 +87,8 @@ async function submit(): Promise<void> {
   if (result.ok) {
     toasts.success('Ticket updated.')
     emit('saved')
-  } else if (result.error.isConflict) {
-    formError.value = 'This ticket changed since you opened it. Reload it, then apply your edits again.'
-  } else {
+  } else if (!result.error.isConflict) {
+    // A conflict is reported once, by the drawer's banner.
     errors.value = fieldErrorsFromServer(result.error.fieldErrors)
     formError.value = Object.keys(errors.value).length ? null : result.error.message
     void focusFirstInvalid(form.value)
@@ -107,7 +123,7 @@ async function submit(): Promise<void> {
     </div>
     <div class="flex justify-end gap-2">
       <BaseButton :disabled="saving" @click="emit('cancel')">Cancel</BaseButton>
-      <BaseButton type="submit" variant="primary" :loading="saving">Save changes</BaseButton>
+      <BaseButton type="submit" variant="primary" :loading="saving" :disabled="detail.locked">Save changes</BaseButton>
     </div>
   </form>
 </template>

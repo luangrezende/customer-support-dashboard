@@ -18,8 +18,14 @@ export const TICKET_LIMITS = {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** Mirrors the API rules so most mistakes are caught before a round trip. */
-export function validateTicketForm(values: TicketFormValues): FieldErrors {
+export const CONTACT_REQUIRED = 'Add a customer name or email.'
+export const CONTACT_KEPT = 'Keep a customer name or an email.'
+
+/**
+ * Mirrors the API rules so most mistakes are caught before a round trip. A new ticket needs a
+ * customer name or an email; an edit checks that separately, because only clearing one is a problem.
+ */
+export function validateTicketForm(values: TicketFormValues, { requireContact = true } = {}): FieldErrors {
   const errors: FieldErrors = {}
   const title = values.title.trim()
   const description = values.description.trim()
@@ -41,22 +47,39 @@ export function validateTicketForm(values: TicketFormValues): FieldErrors {
 
   if (email && (!EMAIL.test(email) || email.length > TICKET_LIMITS.customerEmailMax)) {
     errors.customerEmail = 'Enter a valid email address.'
-  } else if (!name && !email) {
-    errors.customerEmail = 'Add a customer name or email.'
+  } else if (requireContact && !name && !email) {
+    errors.customerEmail = CONTACT_REQUIRED
   }
 
   return errors
 }
 
+/** The values an edit form starts from: a missing name or email is an empty field. */
+export function formValuesFrom(ticket: {
+  title: string
+  description: string
+  customerName: string | null
+  customerEmail: string | null
+}): TicketFormValues {
+  return {
+    title: ticket.title,
+    description: ticket.description,
+    customerName: ticket.customerName ?? '',
+    customerEmail: ticket.customerEmail ?? '',
+  }
+}
+
 /**
- * The API rejects a blank customer name or email on update, so an edit may change them but not clear
- * them. Only fields that actually changed are checked: a ticket that never had a name keeps its null.
+ * The API clears a customer name or email when sent null, as long as the ticket keeps the other.
+ * Only an edit that clears a field is checked, so a ticket that never had either is not blocked.
  */
-export function clearedContactErrors(changes: { customerName?: string; customerEmail?: string }): FieldErrors {
-  const errors: FieldErrors = {}
-  if (changes.customerName === '') errors.customerName = 'A customer name cannot be removed, only changed.'
-  if (changes.customerEmail === '') errors.customerEmail = 'A customer email cannot be removed, only changed.'
-  return errors
+export function clearedContactErrors(
+  changes: { customerName?: string | null; customerEmail?: string | null },
+  values: Pick<TicketFormValues, 'customerName' | 'customerEmail'>,
+): FieldErrors {
+  const clearing = changes.customerName === null || changes.customerEmail === null
+  if (!clearing || values.customerName.trim() || values.customerEmail.trim()) return {}
+  return { customerEmail: CONTACT_KEPT }
 }
 
 export function trimValues(values: TicketFormValues): TicketFormValues {

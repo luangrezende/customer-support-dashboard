@@ -97,13 +97,16 @@ export interface CreateTicketRequest {
   assignee?: string
 }
 
-/** Only changed fields are sent; `assignee: null` unassigns the ticket. */
+/**
+ * Only changed fields are sent; `assignee: null` unassigns the ticket and a null customer name or
+ * email clears it, as long as the ticket keeps the other one.
+ */
 export interface UpdateTicketRequest {
   version: number
   title?: string
   description?: string
-  customerName?: string
-  customerEmail?: string
+  customerName?: string | null
+  customerEmail?: string | null
   status?: TicketStatus
   priority?: TicketPriority
   category?: TicketCategory
