@@ -159,11 +159,12 @@ frontend/
   - An empty string is rejected.
   - This keeps a status change from rewriting fields the user never touched.
 - **Optimistic concurrency** instead of locks. Two managers rarely edit the same ticket. When they do, the second one sees a clear message and reloads, and nothing is lost.
+  - Comments do not change the ticket's version or its last update, so posting a comment never turns a teammate's open edit into a conflict. New comments show in the comment count and the activity timeline.
 - **SLA rules:**
   - The due date is set from the priority when the ticket is created.
   - Raising the priority can bring the due date closer; lowering it never pushes it out.
   - Once a ticket is resolved or closed its due date is frozen, so a met SLA cannot turn into a breach later.
-  - Reopening keeps the original due date.
+  - Reopening keeps the original due date, unless the priority was raised while the ticket was closed; then the higher priority's target applies.
   - "At risk" means the last 25% of the ticket's own window.
 - **Time:** stored in UTC and shown in the browser's local time. "Created today" and "Resolved today" count UTC days.
 - **Frontend state:**
