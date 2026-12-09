@@ -4,7 +4,13 @@ import { asApiError, isAbortError, userMessage, type ApiError } from '@/api/http
 import { ticketsApi } from '@/api/tickets'
 import { createDefaultQuery, queryKey } from '@/lib/ticketQuery'
 import type { TicketQuery } from '@/types/query'
-import type { BulkUpdateRequest, TicketDetail, TicketOverview, TicketSummary } from '@/types/ticket'
+import type {
+  BulkUpdateRequest,
+  CreateTicketRequest,
+  TicketDetail,
+  TicketOverview,
+  TicketSummary,
+} from '@/types/ticket'
 import { useToastStore } from './toasts'
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -130,6 +136,17 @@ export const useTicketsStore = defineStore('tickets', () => {
     }
   }
 
+  async function create(request: CreateTicketRequest): Promise<{ ok: true; ticket: TicketDetail } | { ok: false; error: ApiError }> {
+    try {
+      const ticket = await ticketsApi.create(request)
+      toasts.success(`Ticket #${ticket.id} created.`)
+      void refresh()
+      return { ok: true, ticket }
+    } catch (caught) {
+      return { ok: false, error: asApiError(caught) }
+    }
+  }
+
   return {
     query,
     items,
@@ -152,5 +169,6 @@ export const useTicketsStore = defineStore('tickets', () => {
     setPageSelected,
     clearSelection,
     bulkUpdate,
+    create,
   }
 })
