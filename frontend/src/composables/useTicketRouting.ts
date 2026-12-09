@@ -22,8 +22,8 @@ export function useTicketRouting() {
   }
 
   function clearFilters() {
-    const { sort, dir, pageSize } = query.value
-    return updateQuery({ ...createDefaultQuery(), sort, dir, pageSize })
+    const { sort, dir, pageSize, attention } = query.value
+    return updateQuery({ ...createDefaultQuery(), sort, dir, pageSize, attention })
   }
 
   function openTicket(id: number, options: { replace?: boolean } = {}) {

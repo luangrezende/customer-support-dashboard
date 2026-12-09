@@ -32,6 +32,7 @@ export const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
   assignee: null,
   sla: [],
   q: '',
+  attention: false,
   createdFrom: null,
   createdTo: null,
   resolvedFrom: null,
@@ -40,6 +41,13 @@ export const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
   dir: 'desc',
   page: 1,
   pageSize: 25,
+})
+
+/** The "Needs attention" quick view, most urgent deadline first. */
+export const ATTENTION_VIEW: Readonly<Pick<TicketQuery, 'attention' | 'sort' | 'dir'>> = Object.freeze({
+  attention: true,
+  sort: 'dueAt',
+  dir: 'asc',
 })
 
 export function createDefaultQuery(): TicketQuery {
@@ -62,6 +70,7 @@ export function parseTicketQuery(raw: LocationQuery): TicketQuery {
     sla: pickAll(raw.sla, SLA_STATES),
     assignee: assignee ? assignee : null,
     q: first(raw.q)?.trim() ?? '',
+    attention: first(raw.attention) === 'true',
     createdFrom: toDay(first(raw.createdFrom)),
     createdTo: toDay(first(raw.createdTo)),
     resolvedFrom: toDay(first(raw.resolvedFrom)),
@@ -82,6 +91,7 @@ export function serializeTicketQuery(query: TicketQuery): LocationQueryRaw {
   if (query.sla.length) out.sla = [...query.sla]
   if (query.assignee) out.assignee = query.assignee
   if (query.q) out.q = query.q
+  if (query.attention) out.attention = 'true'
   for (const key of DATE_KEYS) {
     const day = query[key]
     if (day) out[key] = day
@@ -108,6 +118,7 @@ export function queryKey(query: TicketQuery): string {
   return toSearchParams(query).toString()
 }
 
+/** The attention quick view is not a filter: it never counts as one and clearing filters keeps it. */
 export function hasActiveFilters(query: TicketQuery): boolean {
   return (
     query.status.length > 0 ||

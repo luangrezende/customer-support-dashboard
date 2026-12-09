@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, Inbox, Plus, SearchX } from 'lucide-vue-next'
+import { CircleAlert, CircleCheck, Inbox, Plus, SearchX } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterView } from 'vue-router'
@@ -9,6 +9,7 @@ import FiltersBar from '@/components/tickets/FiltersBar.vue'
 import NewTicketDialog from '@/components/tickets/NewTicketDialog.vue'
 import OverviewStrip from '@/components/tickets/OverviewStrip.vue'
 import PaginationBar from '@/components/tickets/PaginationBar.vue'
+import QueueViews from '@/components/tickets/QueueViews.vue'
 import TicketListSkeleton from '@/components/tickets/TicketListSkeleton.vue'
 import TicketCardList from '@/components/tickets/TicketCardList.vue'
 import TicketTable from '@/components/tickets/TicketTable.vue'
@@ -143,6 +144,7 @@ useKeyboardShortcuts({
         aria-labelledby="queue-heading"
         class="scroll-mt-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
         <h2 id="queue-heading" class="sr-only">Ticket queue</h2>
+        <QueueViews :query="query" :attention-count="overview?.needsAttention ?? null" />
         <FiltersBar
           ref="filtersBar"
           :query="query"
@@ -172,6 +174,13 @@ useKeyboardShortcuts({
         >
           <BaseButton @click="tickets.load()">Retry</BaseButton>
         </StateMessage>
+
+        <StateMessage
+          v-else-if="items.length === 0 && query.attention && !filtersActive"
+          :icon="CircleCheck"
+          title="Nothing needs attention"
+          description="No breached, at-risk or unassigned high-priority tickets right now."
+        />
 
         <StateMessage
           v-else-if="items.length === 0 && filtersActive"

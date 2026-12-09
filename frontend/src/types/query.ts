@@ -12,6 +12,8 @@ export interface TicketQuery {
   assignee: string | null
   sla: SlaState[]
   q: string
+  /** Quick view: breached, at-risk or unassigned high-priority tickets (the API's `attention=true`). */
+  attention: boolean
   /** Inclusive UTC calendar days, YYYY-MM-DD. */
   createdFrom: string | null
   createdTo: string | null

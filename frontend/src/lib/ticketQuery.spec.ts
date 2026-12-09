@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ATTENTION_VIEW,
   createDefaultQuery,
   hasActiveFilters,
   nextSort,
@@ -64,6 +65,11 @@ describe('parseTicketQuery', () => {
     expect(query).toMatchObject({ createdFrom: '2026-12-08', createdTo: null, resolvedFrom: null, resolvedTo: null })
   })
 
+  it('reads the attention quick view only from an explicit true', () => {
+    expect(parseTicketQuery({ attention: 'true' }).attention).toBe(true)
+    expect(parseTicketQuery({ attention: '1' }).attention).toBe(false)
+  })
+
   it('treats a blank assignee as anyone', () => {
     expect(parseTicketQuery({ assignee: '  ' }).assignee).toBeNull()
   })
@@ -104,6 +110,14 @@ describe('queryKey and hasActiveFilters', () => {
     const b = parseTicketQuery({ status: ['Closed', 'Open'], page: '1' })
 
     expect(queryKey(a)).toBe(queryKey(b))
+  })
+
+  it('writes the attention quick view for the URL and the API', () => {
+    const query = { ...createDefaultQuery(), ...ATTENTION_VIEW }
+
+    expect(serializeTicketQuery(query)).toEqual({ attention: 'true', sort: 'dueAt', dir: 'asc' })
+    expect(toSearchParams(query).toString()).toBe('attention=true&sort=dueAt&dir=asc')
+    expect(hasActiveFilters(query)).toBe(false)
   })
 
   it('counts a date range as an active filter', () => {

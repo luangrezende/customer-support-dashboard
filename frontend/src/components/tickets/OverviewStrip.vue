@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { createDefaultQuery, queryKey, serializeTicketQuery, utcDay } from '@/lib/ticketQuery'
+import { ATTENTION_VIEW, createDefaultQuery, queryKey, serializeTicketQuery, utcDay } from '@/lib/ticketQuery'
 import type { TicketQuery } from '@/types/query'
 import type { TicketOverview } from '@/types/ticket'
 
@@ -25,6 +25,13 @@ const ACTIVE: Partial<TicketQuery> = { status: ['Open', 'InProgress'] }
 const tiles = computed<Tile[]>(() => {
   const today = utcDay(props.now)
   return [
+    {
+      label: 'Needs attention',
+      hint: 'Breached, at risk or unowned high',
+      value: (o) => o.needsAttention,
+      filter: { ...ATTENTION_VIEW },
+      alert: 'text-red-700',
+    },
     { label: 'Open', hint: 'Waiting for a first response', value: (o) => o.open, filter: { status: ['Open'] } },
     { label: 'In progress', hint: 'Being worked on', value: (o) => o.inProgress, filter: { status: ['InProgress'] } },
     {
@@ -82,7 +89,7 @@ function target(tile: Tile) {
 
 <template>
   <nav aria-label="Overview">
-    <ul class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-8">
+    <ul class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5 xl:grid-cols-9">
       <li v-for="tile in tiles" :key="tile.label" class="w-36 shrink-0 snap-start sm:w-auto">
         <RouterLink
           :to="target(tile)"
