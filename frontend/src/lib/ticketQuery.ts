@@ -16,7 +16,7 @@ export const SORT_FIELDS: readonly SortField[] = ['createdAt', 'updatedAt', 'pri
 export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100]
 export const UNASSIGNED = 'unassigned'
 
-const MAX_PAGE_SIZE = 100
+const MAX_PAGE = 10_000
 export const DATE_KEYS = ['createdFrom', 'createdTo', 'resolvedFrom', 'resolvedTo'] as const
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -62,6 +62,8 @@ export function parseTicketQuery(raw: LocationQuery): TicketQuery {
   const pageSize = toInt(first(raw.pageSize))
   const page = toInt(first(raw.page))
   const assignee = first(raw.assignee)?.trim()
+  const created = toDayRange(first(raw.createdFrom), first(raw.createdTo))
+  const resolved = toDayRange(first(raw.resolvedFrom), first(raw.resolvedTo))
 
   return {
     status: pickAll(raw.status, TICKET_STATUSES),
@@ -71,14 +73,14 @@ export function parseTicketQuery(raw: LocationQuery): TicketQuery {
     assignee: assignee ? assignee : null,
     q: first(raw.q)?.trim() ?? '',
     attention: first(raw.attention) === 'true',
-    createdFrom: toDay(first(raw.createdFrom)),
-    createdTo: toDay(first(raw.createdTo)),
-    resolvedFrom: toDay(first(raw.resolvedFrom)),
-    resolvedTo: toDay(first(raw.resolvedTo)),
+    createdFrom: created.from,
+    createdTo: created.to,
+    resolvedFrom: resolved.from,
+    resolvedTo: resolved.to,
     sort: pickOne(first(raw.sort), SORT_FIELDS) ?? DEFAULT_QUERY.sort,
     dir: pickOne<SortDirection>(first(raw.dir), ['asc', 'desc']) ?? DEFAULT_QUERY.dir,
-    page: page !== null && page >= 1 ? page : DEFAULT_QUERY.page,
-    pageSize: pageSize !== null && pageSize >= 1 ? Math.min(pageSize, MAX_PAGE_SIZE) : DEFAULT_QUERY.pageSize,
+    page: page === null ? DEFAULT_QUERY.page : Math.min(Math.max(page, 1), MAX_PAGE),
+    pageSize: pageSize !== null && PAGE_SIZES.includes(pageSize) ? pageSize : DEFAULT_QUERY.pageSize,
   }
 }
 
@@ -150,14 +152,23 @@ function pickOne<T extends string>(value: string | undefined, allowed: readonly 
   return allowed.find((item) => item === value)
 }
 
+/** Only a real calendar day survives: 2026-02-30 would otherwise be read as a March date. */
 function toDay(value: string | undefined): string | null {
   if (!value || !DAY.test(value)) return null
-  return Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? null : value
+  const at = Date.parse(`${value}T00:00:00Z`)
+  return Number.isNaN(at) || utcDay(at) !== value ? null : value
+}
+
+/** A range that ends before it starts cannot be what the link meant, so neither end is kept. */
+function toDayRange(from: string | undefined, to: string | undefined): { from: string | null; to: string | null } {
+  const range = { from: toDay(from), to: toDay(to) }
+  return range.from && range.to && range.from > range.to ? { from: null, to: null } : range
 }
 
 function toInt(value: string | undefined): number | null {
   if (value === undefined || !/^\d+$/.test(value)) return null
-  return Number(value)
+  const number = Number(value)
+  return Number.isSafeInteger(number) ? number : null
 }
 
 /** The direction a column starts in: most urgent or most recent first. */

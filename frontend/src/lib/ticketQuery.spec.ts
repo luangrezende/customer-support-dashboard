@@ -55,14 +55,103 @@ describe('parseTicketQuery', () => {
     expect(query).toMatchObject({ page: 1, pageSize: 25, sort: 'createdAt', dir: 'desc' })
   })
 
-  it('caps the page size at the API maximum', () => {
-    expect(parseTicketQuery({ pageSize: '500' }).pageSize).toBe(100)
+  describe('integers', () => {
+    it.each(['-1', '1.5', '1e3', ' 3', '3 ', '+3', '0x10', '', 'NaN', 'Infinity'])('rejects %j', (value) => {
+      expect(parseTicketQuery({ page: value, pageSize: value })).toMatchObject({ page: 1, pageSize: 25 })
+    })
+
+    it('rejects a number beyond the safe integer range', () => {
+      expect(parseTicketQuery({ page: '9007199254740993' }).page).toBe(1)
+      expect(parseTicketQuery({ page: '99999999999999999999' }).page).toBe(1)
+    })
+
+    it('uses the first value when a parameter is repeated', () => {
+      expect(parseTicketQuery({ page: ['4', '9'] }).page).toBe(4)
+    })
+  })
+
+  describe('page', () => {
+    it('clamps to 1..10000', () => {
+      expect(parseTicketQuery({ page: '0' }).page).toBe(1)
+      expect(parseTicketQuery({ page: '10000' }).page).toBe(10000)
+      expect(parseTicketQuery({ page: '10001' }).page).toBe(10000)
+      expect(parseTicketQuery({ page: '900719925474099' }).page).toBe(10000)
+    })
+  })
+
+  describe('pageSize', () => {
+    it.each([10, 25, 50, 100])('accepts %i', (size) => {
+      expect(parseTicketQuery({ pageSize: String(size) }).pageSize).toBe(size)
+    })
+
+    it.each(['0', '1', '9', '30', '101', '500'])('falls back to the default for %s', (size) => {
+      expect(parseTicketQuery({ pageSize: size }).pageSize).toBe(25)
+    })
   })
 
   it('accepts calendar days for the date filters and ignores anything else', () => {
     const query = parseTicketQuery({ createdFrom: '2026-12-08', resolvedTo: '2026-13-45', createdTo: 'yesterday' })
 
     expect(query).toMatchObject({ createdFrom: '2026-12-08', createdTo: null, resolvedFrom: null, resolvedTo: null })
+  })
+
+  describe('dates', () => {
+    it.each(['2026-02-30', '2026-02-29', '2026-04-31', '2026-00-10', '2026-12-00', '2026-12-32', '2026-1-5', '20261208', '2026-12-08T00:00', ' 2026-12-08'])(
+      'drops %j',
+      (value) => {
+        expect(parseTicketQuery({ createdFrom: value, resolvedTo: value })).toMatchObject({ createdFrom: null, resolvedTo: null })
+      },
+    )
+
+    it('keeps real days, including a leap day', () => {
+      expect(parseTicketQuery({ createdFrom: '2028-02-29', resolvedTo: '2026-12-31' })).toMatchObject({
+        createdFrom: '2028-02-29',
+        resolvedTo: '2026-12-31',
+      })
+    })
+
+    it('keeps a range that starts and ends on the same day', () => {
+      expect(parseTicketQuery({ createdFrom: '2026-12-08', createdTo: '2026-12-08' })).toMatchObject({
+        createdFrom: '2026-12-08',
+        createdTo: '2026-12-08',
+      })
+    })
+
+    it('drops both ends of a range that runs backwards, per pair', () => {
+      const query = parseTicketQuery({
+        createdFrom: '2026-12-10',
+        createdTo: '2026-12-01',
+        resolvedFrom: '2026-12-01',
+        resolvedTo: '2026-12-10',
+      })
+
+      expect(query).toMatchObject({
+        createdFrom: null,
+        createdTo: null,
+        resolvedFrom: '2026-12-01',
+        resolvedTo: '2026-12-10',
+      })
+    })
+
+    it('keeps the valid end of a range when the other one is dropped', () => {
+      expect(parseTicketQuery({ createdFrom: '2026-12-10', createdTo: '2026-02-30' })).toMatchObject({
+        createdFrom: '2026-12-10',
+        createdTo: null,
+      })
+    })
+  })
+
+  it('drops unknown values for every enum and keeps the defaults', () => {
+    const query = parseTicketQuery({
+      status: 'Pending',
+      priority: ['Urgent', 'high'],
+      category: 'Sales',
+      sla: 'late',
+      sort: 'title',
+      dir: 'DESC',
+    })
+
+    expect(query).toEqual(createDefaultQuery())
   })
 
   it('reads the attention quick view only from an explicit true', () => {
