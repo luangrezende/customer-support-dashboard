@@ -31,9 +31,21 @@ A customer support dashboard for support managers. It shows what needs a respons
   - **How it runs:** a rules engine by default. With an Anthropic API key it uses a Claude model with schema-constrained output, and falls back to the rules engine when the provider fails or times out.
   - **Labels and control:** every suggestion says whether it came from the model or the built-in rules. Nothing is sent or applied without a click.
 
+## Tech stack
+
+- **Backend:** ASP.NET Core 10 Web API in C#, EF Core 10 with SQLite, FluentValidation, OpenAPI with Scalar, and the official Anthropic .NET SDK for the optional model-backed Assist.
+- **Frontend:** Vue 3 single-page app in strict TypeScript, Vite, Tailwind CSS v4 for all styling, Pinia, Vue Router and Lucide icons.
+- **Tests:** xUnit with `WebApplicationFactory` for API integration tests, Vitest with Vue Test Utils, and Playwright for end-to-end tests.
+
+| Ticket drawer with a summary | Needs attention queue |
+|---|---|
+| ![Ticket drawer: SLA bar, editable fields, summary with a suggested next step, activity and the comment box](docs/screenshots/ticket-detail.png) | ![Needs attention view: breached and at-risk tickets ordered by SLA due date](docs/screenshots/needs-attention.png) |
+| **New ticket with a triage suggestion** | **Phone layout** |
+| ![New ticket dialog with a suggested priority and category and the reason for it](docs/screenshots/new-ticket-triage.png) | <img src="docs/screenshots/mobile.png" alt="Dashboard on a 390 px phone: summary band and ticket cards" width="240"> |
+
 ## Quick start
 
-Requirements: .NET 10 SDK and Node.js 20 or later (tested on Node 24).
+Requirements: .NET 10 SDK and Node.js 22.12 or later (tested on Node 24).
 
 ```console
 git clone https://github.com/luangrezende/customer-support-dashboard.git

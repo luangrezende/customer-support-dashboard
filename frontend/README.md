@@ -5,7 +5,7 @@ Vue 3, TypeScript (strict), Vite, Tailwind CSS v4, Vue Router and Pinia.
 ## Commands
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:5173, proxies /api to http://localhost:5080
 npm run test       # Vitest
 npm run typecheck  # vue-tsc
