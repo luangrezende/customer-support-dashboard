@@ -10,12 +10,14 @@ import NewTicketDialog from '@/components/tickets/NewTicketDialog.vue'
 import OverviewStrip from '@/components/tickets/OverviewStrip.vue'
 import PaginationBar from '@/components/tickets/PaginationBar.vue'
 import TicketListSkeleton from '@/components/tickets/TicketListSkeleton.vue'
+import TicketCardList from '@/components/tickets/TicketCardList.vue'
 import TicketTable from '@/components/tickets/TicketTable.vue'
 import TrendChart from '@/components/tickets/TrendChart.vue'
 import WorkloadPanel from '@/components/tickets/WorkloadPanel.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useNow } from '@/composables/useNow'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { nextSort } from '@/lib/ticketQuery'
@@ -29,6 +31,7 @@ const { items, total, status, error, selectedIds, selectedCount, bulkSaving, ove
   storeToRefs(tickets)
 const { query, openTicketId, filtersActive, updateQuery, clearFilters, openTicket } = useTicketRouting()
 const now = useNow()
+const wide = useMediaQuery('(min-width: 640px)')
 
 const newTicketOpen = ref(false)
 const filtersBar = useTemplateRef<InstanceType<typeof FiltersBar>>('filtersBar')
@@ -84,6 +87,12 @@ useKeyboardShortcuts({
 
 <template>
   <div class="min-h-dvh">
+    <a
+      href="#ticket-queue"
+      class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-indigo-700 focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-indigo-600"
+    >
+      Skip to tickets
+    </a>
     <AppHeader v-model:current-user="currentUser" :people="session.people" @new-ticket="newTicketOpen = true" />
 
     <main class="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
@@ -101,7 +110,11 @@ useKeyboardShortcuts({
         <TrendChart :points="overview.trend" />
       </div>
 
-      <section aria-labelledby="queue-heading" class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <section
+        id="ticket-queue"
+        tabindex="-1"
+        aria-labelledby="queue-heading"
+        class="scroll-mt-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
         <h2 id="queue-heading" class="sr-only">Ticket queue</h2>
         <FiltersBar
           ref="filtersBar"
@@ -156,6 +169,7 @@ useKeyboardShortcuts({
 
         <template v-else-if="items.length > 0">
           <TicketTable
+            v-if="wide"
             :tickets="items"
             :selected-ids="selectedIds"
             :open-id="openTicketId"
@@ -167,6 +181,16 @@ useKeyboardShortcuts({
             @toggle="tickets.toggleSelected"
             @toggle-all="tickets.setPageSelected"
             @sort="onSort"
+          />
+          <TicketCardList
+            v-else
+            :tickets="items"
+            :selected-ids="selectedIds"
+            :open-id="openTicketId"
+            :now="now"
+            :busy="busy"
+            @open="openTicket"
+            @toggle="tickets.toggleSelected"
           />
           <PaginationBar
             :page="query.page"

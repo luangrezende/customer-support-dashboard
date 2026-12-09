@@ -82,8 +82,8 @@ function target(tile: Tile) {
 
 <template>
   <nav aria-label="Overview">
-    <ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-      <li v-for="tile in tiles" :key="tile.label">
+    <ul class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-8">
+      <li v-for="tile in tiles" :key="tile.label" class="w-36 shrink-0 snap-start sm:w-auto">
         <RouterLink
           :to="target(tile)"
           class="flex h-full flex-col rounded-lg border bg-white px-3.5 py-3 hover:border-slate-400"
