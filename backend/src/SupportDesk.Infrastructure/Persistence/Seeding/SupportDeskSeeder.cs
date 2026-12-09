@@ -202,6 +202,7 @@ internal sealed class SupportDeskSeeder(SupportDeskDbContext db, TimeProvider cl
 
         var customerAuthor = customer.Name ?? customer.Email!;
         var agentReplies = SeedCatalog.AgentReplies[ticket.Category];
+        var customerLines = assignee is null ? SeedCatalog.CustomerFollowUps : SeedCatalog.CustomerReplies;
 
         for (var k = 0; k < count; k++)
         {
@@ -210,7 +211,7 @@ internal sealed class SupportDeskSeeder(SupportDeskDbContext db, TimeProvider cl
             var author = byAgent ? assignee! : customerAuthor;
             var body = byAgent
                 ? agentReplies[(index + k) % agentReplies.Length]
-                : SeedCatalog.CustomerReplies[(index + k) % SeedCatalog.CustomerReplies.Count];
+                : customerLines[(index + k) % customerLines.Count];
 
             ticket.Comments.Add(new Comment { Author = author, Body = body, CreatedAt = at });
             ticket.Events.Add(Event(at, author, TicketEventKind.Commented));

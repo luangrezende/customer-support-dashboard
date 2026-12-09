@@ -177,4 +177,13 @@ internal static class SeedCatalog
         "I attached a screenshot to the email thread, did you receive it?",
         "That makes sense. Please keep me posted.",
     ];
+
+    /// <summary>Customer messages on tickets nobody has answered yet, so none of them reads as a reply.</summary>
+    public static IReadOnlyList<string> CustomerFollowUps { get; } =
+    [
+        "Any update on this? We are still seeing the same behaviour.",
+        "Adding a detail: two of my colleagues see the same thing.",
+        "I attached a screenshot to the email thread, did you receive it?",
+        "Just checking that this reached the right team.",
+    ];
 }
