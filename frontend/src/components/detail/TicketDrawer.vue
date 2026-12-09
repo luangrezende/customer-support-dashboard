@@ -5,8 +5,10 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import DiscardChangesDialog from '@/components/ui/DiscardChangesDialog.vue'
 import SlaBadge from '@/components/ui/SlaBadge.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
+import { useDiscardGuard } from '@/composables/useDiscardGuard'
 import { useNow } from '@/composables/useNow'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { formatDateTime } from '@/lib/format'
@@ -32,6 +34,8 @@ const editing = ref(false)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const composer = useTemplateRef<InstanceType<typeof CommentComposer>>('composer')
+const editForm = useTemplateRef<InstanceType<typeof TicketEditForm>>('editForm')
+const guard = useDiscardGuard(() => editing.value && (editForm.value?.isDirty() ?? false))
 
 watch(
   () => props.id,
@@ -46,10 +50,14 @@ onBeforeUnmount(() => detail.close())
 
 const notFound = computed(() => error.value?.code === 'TICKET_NOT_FOUND')
 
-/** Esc and the backdrop leave edit mode first, so a stray key never discards a half-written edit. */
+/** Esc and the backdrop close the edit form before the drawer; a changed draft is confirmed first. */
 function requestClose(): void {
-  if (editing.value) editing.value = false
+  if (editing.value) guard.request(() => (editing.value = false))
   else void closeTicket()
+}
+
+function requestCloseDrawer(): void {
+  guard.request(() => void closeTicket())
 }
 
 function onChange(changes: TicketChanges): void {
@@ -92,7 +100,7 @@ async function confirmDelete(): Promise<void> {
             <Trash2 class="size-4" aria-hidden="true" />
           </BaseButton>
         </template>
-        <BaseButton size="sm" variant="ghost" aria-label="Close" @click="closeTicket">
+        <BaseButton size="sm" variant="ghost" aria-label="Close" @click="requestCloseDrawer">
           <X class="size-4" aria-hidden="true" />
         </BaseButton>
       </div>
@@ -180,7 +188,13 @@ async function confirmDelete(): Promise<void> {
           <h3 id="description-heading" class="mb-2 text-sm font-semibold text-slate-900">
             {{ editing ? 'Edit ticket' : 'Description' }}
           </h3>
-          <TicketEditForm v-if="editing" :ticket="ticket" @done="editing = false" />
+          <TicketEditForm
+            v-if="editing"
+            ref="editForm"
+            :ticket="ticket"
+            @saved="editing = false"
+            @cancel="guard.request(() => (editing = false))"
+          />
           <p v-else class="text-sm leading-6 whitespace-pre-wrap text-slate-800">{{ ticket.description }}</p>
         </section>
 
@@ -200,6 +214,7 @@ async function confirmDelete(): Promise<void> {
       </div>
     </div>
 
+    <DiscardChangesDialog :open="guard.confirming.value" @discard="guard.discard" @keep-editing="guard.keepEditing" />
     <ConfirmDialog
       :open="confirmingDelete"
       :title="`Delete ticket ${ticketNumber(id)}?`"

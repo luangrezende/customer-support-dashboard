@@ -4,9 +4,11 @@ import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { assistApi } from '@/api/assist'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import DiscardChangesDialog from '@/components/ui/DiscardChangesDialog.vue'
 import FormField from '@/components/ui/FormField.vue'
 import SourcePill from '@/components/ui/SourcePill.vue'
 import { useAsyncTask } from '@/composables/useAsyncTask'
+import { useDiscardGuard } from '@/composables/useDiscardGuard'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
   fieldErrorsFromServer,
@@ -36,6 +38,17 @@ const formError = ref<string | null>(null)
 const submitted = ref(false)
 const saving = ref(false)
 const form = useTemplateRef<HTMLFormElement>('form')
+
+const isDirty = () =>
+  Object.values(values).some((value) => value.trim() !== '') ||
+  priority.value !== 'Medium' ||
+  category.value !== 'General' ||
+  assignee.value !== ''
+const guard = useDiscardGuard(isDirty)
+
+function requestClose(): void {
+  guard.request(() => emit('close'))
+}
 
 watch(
   () => props.open,
@@ -109,11 +122,11 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog :open="open" labelledby="new-ticket-title" wide @close="emit('close')">
+  <AppDialog :open="open" labelledby="new-ticket-title" wide @close="requestClose">
     <form ref="form" novalidate @submit.prevent="submit">
       <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
         <h2 id="new-ticket-title" class="text-base font-semibold text-slate-900">New ticket</h2>
-        <BaseButton size="sm" variant="ghost" aria-label="Close" @click="emit('close')">
+        <BaseButton size="sm" variant="ghost" aria-label="Close" @click="requestClose">
           <X class="size-4" aria-hidden="true" />
         </BaseButton>
       </header>
@@ -209,9 +222,10 @@ async function submit(): Promise<void> {
       </div>
 
       <footer class="flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-4 sm:flex-row sm:justify-end">
-        <BaseButton :disabled="saving" @click="emit('close')">Cancel</BaseButton>
+        <BaseButton :disabled="saving" @click="requestClose">Cancel</BaseButton>
         <BaseButton type="submit" variant="primary" :loading="saving">Create ticket</BaseButton>
       </footer>
     </form>
+    <DiscardChangesDialog :open="guard.confirming.value" @discard="guard.discard" @keep-editing="guard.keepEditing" />
   </AppDialog>
 </template>

@@ -16,7 +16,7 @@ import { useToastStore } from '@/stores/toasts'
 import type { TicketChanges, TicketDetail } from '@/types/ticket'
 
 const props = defineProps<{ ticket: TicketDetail }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ saved: []; cancel: [] }>()
 
 const detail = useTicketDetailStore()
 const toasts = useToastStore()
@@ -46,6 +46,8 @@ function changedFields(): TicketChanges {
   return changes
 }
 
+defineExpose({ isDirty: () => Object.keys(changedFields()).length > 0 })
+
 async function submit(): Promise<void> {
   formError.value = null
   errors.value = validateTicketForm(values)
@@ -56,7 +58,7 @@ async function submit(): Promise<void> {
 
   const changes = changedFields()
   if (Object.keys(changes).length === 0) {
-    emit('done')
+    emit('saved')
     return
   }
 
@@ -66,7 +68,7 @@ async function submit(): Promise<void> {
 
   if (result.ok) {
     toasts.success('Ticket updated.')
-    emit('done')
+    emit('saved')
   } else if (result.error.isConflict) {
     formError.value = 'This ticket changed since you opened it. Reload it, then apply your edits again.'
   } else {
@@ -103,7 +105,7 @@ async function submit(): Promise<void> {
       </FormField>
     </div>
     <div class="flex justify-end gap-2">
-      <BaseButton :disabled="saving" @click="emit('done')">Cancel</BaseButton>
+      <BaseButton :disabled="saving" @click="emit('cancel')">Cancel</BaseButton>
       <BaseButton type="submit" variant="primary" :loading="saving">Save changes</BaseButton>
     </div>
   </form>
