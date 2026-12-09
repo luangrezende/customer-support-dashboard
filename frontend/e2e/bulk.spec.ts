@@ -1,8 +1,7 @@
 import type { TicketOverview } from '../src/types/ticket.ts'
 import { expect, openTile, test, ticketRows, toast, uniqueToken } from './support/fixtures.ts'
 
-// Store bug: bulkUpdate patches the visible rows instead of refetching, so rows leaving the filter stay and Undo is still offered.
-test.fixme('bulk status change refreshes the list and the overview', async ({ page, request, tickets }) => {
+test('bulk status change refreshes the list and the overview', async ({ page, request, tickets }) => {
   const token = uniqueToken()
   const created = await tickets.createMany(3, token)
   const before = (await (await request.get('/api/tickets/overview')).json()) as TicketOverview

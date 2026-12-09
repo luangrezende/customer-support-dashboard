@@ -2,8 +2,7 @@ import type { TicketOverview } from '../src/types/ticket.ts'
 import { conflictBanner, expect, openTile, test, ticketRow, ticketRows } from './support/fixtures.ts'
 
 test.describe('list, drawer and overview stay consistent', () => {
-  // Known app bug: the list keeps a row that no longer matches the Open filter and the Open tile is not refreshed.
-  test.fixme('resolving a ticket in an Open-filtered list removes it and lowers the Open tile', async ({
+  test('resolving a ticket in an Open-filtered list removes it and lowers the Open tile', async ({
     page,
     request,
     tickets,

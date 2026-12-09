@@ -98,7 +98,7 @@ export function toast(page: Page, text: string | RegExp): Locator {
   return region.getByRole('status').or(region.getByRole('alert')).filter({ hasText: text })
 }
 
-/** The amber banner shown when the open ticket changed on the server; the edit form may repeat the message. */
+/** The amber banner shown when the open ticket changed on the server. */
 export function conflictBanner(page: Page): Locator {
   return page
     .getByRole('dialog')

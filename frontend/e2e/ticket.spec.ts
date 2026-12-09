@@ -132,7 +132,7 @@ test.describe('ticket detail', () => {
     expect(saved.description).toBe('Only the description changed.')
   })
 
-  test('does not allow removing a customer name that is already set', async ({ page, tickets }) => {
+  test('clears the customer name when an email remains', async ({ page, tickets }) => {
     const ticket = await tickets.create()
     const patches: unknown[] = []
     page.on('request', (request) => {
@@ -145,9 +145,32 @@ test.describe('ticket detail', () => {
     await drawer.getByLabel('Customer name').fill('')
     await drawer.getByRole('button', { name: 'Save changes' }).click()
 
-    await expect(drawer.getByLabel('Customer name')).toHaveAccessibleDescription(/cannot be removed/)
+    await expect(toast(page, 'Ticket updated.')).toBeVisible()
+    expect(patches).toEqual([{ version: ticket.version, customerName: null }])
+    const saved = await tickets.get(ticket.id)
+    expect(saved.customerName).toBeNull()
+    expect(saved.customerEmail).toBe(ticket.customerEmail)
+  })
+
+  test('does not allow clearing both the customer name and the email', async ({ page, tickets }) => {
+    const ticket = await tickets.create()
+    const patches: unknown[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') patches.push(request.postDataJSON())
+    })
+
+    await page.goto(`/tickets/${ticket.id}`)
+    const drawer = page.getByRole('dialog', { name: ticket.title })
+    await drawer.getByRole('button', { name: 'Edit ticket' }).click()
+    await drawer.getByLabel('Customer name').fill('')
+    await drawer.getByLabel('Customer email').fill('')
+    await drawer.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect(drawer.getByLabel('Customer email')).toHaveAccessibleDescription('Keep a customer name or an email.')
     expect(patches).toHaveLength(0)
-    expect((await tickets.get(ticket.id)).customerName).toBe('Taylor Example')
+    const saved = await tickets.get(ticket.id)
+    expect(saved.customerName).toBe('Taylor Example')
+    expect(saved.customerEmail).toBe(ticket.customerEmail)
   })
 
   test('shows the conflict banner when the edit form saves over a newer version', async ({ page, request, tickets }) => {
