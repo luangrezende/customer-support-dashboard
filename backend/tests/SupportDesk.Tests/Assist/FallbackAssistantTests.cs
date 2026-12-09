@@ -46,6 +46,31 @@ public sealed class FallbackAssistantTests
     }
 
     [Fact]
+    public async Task A_deadline_that_fires_while_the_caller_is_live_is_answered_by_the_rules()
+    {
+        var assistant = Create(new ThrowingAssistant(new TaskCanceledException()));
+
+        Assert.Equal(AssistSource.Rules, (await assistant.TriageAsync(Request, CancellationToken.None)).Source);
+    }
+
+    [Fact]
+    public async Task An_incomplete_model_answer_is_answered_by_the_rules()
+    {
+        var assistant = Create(new ThrowingAssistant(new AssistIncompleteResponseException("max_tokens")));
+
+        Assert.Equal(AssistSource.Rules, (await assistant.TriageAsync(Request, CancellationToken.None)).Source);
+    }
+
+    [Fact]
+    public async Task A_caller_who_gives_up_is_not_given_a_rules_answer_for_a_provider_failure()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var assistant = Create(new CancellingAssistant(cancellation));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => assistant.TriageAsync(Request, cancellation.Token));
+    }
+
+    [Fact]
     public async Task Programming_errors_are_not_hidden_by_the_fallback()
     {
         var assistant = Create(new ThrowingAssistant(new InvalidOperationException("bug")));
@@ -63,6 +88,20 @@ public sealed class FallbackAssistantTests
         public Task<AssistSummary> SummarizeAsync(TicketDetail ticket, CancellationToken cancellationToken) => throw exception;
 
         public Task<AssistReplyDraft> DraftReplyAsync(TicketDetail ticket, CancellationToken cancellationToken) => throw exception;
+    }
+
+    // Fails like a provider and cancels the caller before the failure is handled.
+    private sealed class CancellingAssistant(CancellationTokenSource cancellation) : IAssistant
+    {
+        public async Task<TriageSuggestion> TriageAsync(TriageRequest request, CancellationToken cancellationToken)
+        {
+            await cancellation.CancelAsync();
+            throw new HttpRequestException("boom");
+        }
+
+        public Task<AssistSummary> SummarizeAsync(TicketDetail ticket, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<AssistReplyDraft> DraftReplyAsync(TicketDetail ticket, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class RulesAssistantAsModel : IAssistant

@@ -10,9 +10,12 @@ public sealed partial class RulesAssistant : IAssistant
 {
     private const int SummaryLimit = 240;
 
+    private static readonly char[] ClauseBreaks = ['.', '!', '?', ';', ':', ',', '\n'];
+
     public Task<TriageSuggestion> TriageAsync(TriageRequest request, CancellationToken cancellationToken)
     {
-        var text = Normalize($"{request.Title} {request.Description}");
+        // The newline keeps a negation at the end of the title from reaching into the description.
+        var text = Normalize($"{request.Title}\n{request.Description}");
 
         var urgency = Matches(Urgency(), text);
         var frustration = Matches(Frustration(), text);
@@ -54,7 +57,13 @@ public sealed partial class RulesAssistant : IAssistant
         if (ticket.Comments.Count > 0)
         {
             var latest = ticket.Comments[^1];
-            summary += $" Latest update from {latest.Author}: {FirstSentence(latest.Body)}";
+            var update = FirstSentence(latest.Body);
+
+            // A customer who pastes the description into a comment would otherwise be quoted twice.
+            if (!string.Equals(update, summary, StringComparison.OrdinalIgnoreCase))
+            {
+                summary += $" Latest update from {latest.Author}: {update}";
+            }
         }
 
         var nextStep = NextStep(ticket);
@@ -69,7 +78,7 @@ public sealed partial class RulesAssistant : IAssistant
     public Task<AssistReplyDraft> DraftReplyAsync(TicketDetail ticket, CancellationToken cancellationToken)
     {
         var greeting = FirstName(ticket.CustomerName) is { } name ? $"Hi {name}," : "Hello,";
-        var urgency = ticket.Priority == TicketPriority.High ? " We are treating this as high priority." : string.Empty;
+        var urgency = ticket.Priority == TicketPriority.High ? " We will treat this as high priority." : string.Empty;
 
         var draft = $"""
             {greeting}
@@ -95,8 +104,16 @@ public sealed partial class RulesAssistant : IAssistant
             (TicketCategory.Technical, TechnicalWords()),
         ];
 
+        var crashHits = Matches(CrashWords(), text);
+
         foreach (var (category, pattern) in rules)
         {
+            // Wording like "would be great if this crash were fixed" describes a defect, not a new feature.
+            if (category == TicketCategory.FeatureRequest && crashHits.Count > 0)
+            {
+                continue;
+            }
+
             var hits = Matches(pattern, text);
             if (hits.Count > 0)
             {
@@ -121,13 +138,14 @@ public sealed partial class RulesAssistant : IAssistant
         },
     };
 
+    // Drafts are written before anyone has done the work, so every step is a promise, never a report.
     private static string ReplyStep(TicketCategory category) => category switch
     {
-        TicketCategory.Billing => "I am reviewing the invoice and payment history on your account and will confirm the correct amount shortly.",
-        TicketCategory.Account => "I am checking your account and access settings and will let you know as soon as it is sorted out.",
-        TicketCategory.Technical => "I am reproducing the problem with the details you shared and will update you as soon as our engineers have findings.",
-        TicketCategory.FeatureRequest => "I have recorded your suggestion with the product team and will let you know if it gets planned.",
-        _ => "I am looking into your question and will come back to you with an answer shortly.",
+        TicketCategory.Billing => "We'll review the invoice and payment history on your account and confirm the correct amount.",
+        TicketCategory.Account => "We'll check your account and access settings and let you know once it is sorted out.",
+        TicketCategory.Technical => "We'll try to reproduce the problem with the details you shared and update you when our engineers have findings.",
+        TicketCategory.FeatureRequest => "We'll share your suggestion with our product team for consideration.",
+        _ => "We'll look into your question and come back to you with an answer.",
     };
 
     private static string? FirstName(string? customerName) =>
@@ -144,8 +162,30 @@ public sealed partial class RulesAssistant : IAssistant
     // Curly apostrophes would otherwise defeat patterns such as "can't".
     private static string Normalize(string text) => text.Replace('’', '\'');
 
+    // Matches that the customer negates ("no outage", "not urgent") are not signals.
     private static List<string> Matches(Regex pattern, string text) =>
-        pattern.Matches(text).Select(m => m.Value.ToLowerInvariant()).Distinct().Take(3).ToList();
+        pattern.Matches(text)
+            .Where(m => !IsNegated(text, m.Index))
+            .Select(m => m.Value.ToLowerInvariant())
+            .Distinct()
+            .Take(3)
+            .ToList();
+
+    // Looks at the three words before the match, within the same clause.
+    private static bool IsNegated(string text, int index)
+    {
+        if (index == 0)
+        {
+            return false;
+        }
+
+        var clauseStart = text.LastIndexOfAny(ClauseBreaks, index - 1) + 1;
+        var words = text[clauseStart..index].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return words.TakeLast(3).Any(word =>
+            word.ToLowerInvariant() is "no" or "not" or "never" or "without" or "nothing"
+            || word.EndsWith("n't", StringComparison.OrdinalIgnoreCase));
+    }
 
     private static string Quote(IEnumerable<string> words) => string.Join(", ", words.Select(w => $"'{w}'"));
 
@@ -172,6 +212,9 @@ public sealed partial class RulesAssistant : IAssistant
 
     [GeneratedRegex(@"\b(errors?|bugs?|crash\w*|exception|not working|broken|fail\w*|time ?outs?|times out|slow|blank|outage|down)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TechnicalWords();
+
+    [GeneratedRegex(@"\b(errors?|bugs?|crash\w*|exception)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CrashWords();
 
     [GeneratedRegex(@"[!?]*!{2,}")]
     private static partial Regex ExclamationRun();

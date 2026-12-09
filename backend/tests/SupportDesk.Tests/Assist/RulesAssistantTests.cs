@@ -30,6 +30,12 @@ public sealed class RulesAssistantTests
         { "Receipt for the October payment", "Could you send me a PDF receipt?", TicketCategory.Billing, TicketPriority.Medium },
         { "Error during sync", "We lost data after the sync, this is data loss and urgent.", TicketCategory.Technical, TicketPriority.High },
         { "Password reset email never arrives", "I requested a password reset five times and nothing arrives.", TicketCategory.Account, TicketPriority.Medium },
+        { "Question about invoices", "There is no outage, just a question about invoices.", TicketCategory.Billing, TicketPriority.Low },
+        { "Invoice copy needed", "Could you send the October invoice? Not urgent.", TicketCategory.Billing, TicketPriority.Medium },
+        { "Reports look slow", "This is not an outage, the reports page just feels slow today.", TicketCategory.Technical, TicketPriority.Medium },
+        { "Crash on export", "Would be great if this crash were fixed.", TicketCategory.Technical, TicketPriority.Medium },
+        { "Bug in the editor", "It would help if you could fix this bug, the editor drops my text.", TicketCategory.Technical, TicketPriority.Medium },
+        { "Is the service down?", "Everything is down and we cannot work. Urgent!", TicketCategory.Technical, TicketPriority.High },
     };
 
     [Theory]
@@ -95,4 +101,60 @@ public sealed class RulesAssistantTests
         new(
             1001, "Export fails", description, null, null, TicketStatus.Open, TicketPriority.Medium, TicketCategory.Technical,
             null, DateTime.UtcNow, DateTime.UtcNow, null, DateTime.UtcNow.AddHours(24), SlaState.OnTrack, 1, comments.Count, comments, []);
+
+    [Theory]
+    [InlineData(TicketCategory.Billing)]
+    [InlineData(TicketCategory.Account)]
+    [InlineData(TicketCategory.Technical)]
+    [InlineData(TicketCategory.FeatureRequest)]
+    [InlineData(TicketCategory.General)]
+    public async Task Reply_drafts_promise_work_instead_of_claiming_it_is_done(TicketCategory category)
+    {
+        var ticket = Detail("The export fails.", []) with { Category = category, Priority = TicketPriority.High };
+
+        var reply = await _assistant.DraftReplyAsync(ticket, CancellationToken.None);
+
+        Assert.Contains("We'll", reply.Draft, StringComparison.Ordinal);
+        Assert.DoesNotContain("I have", reply.Draft, StringComparison.Ordinal);
+        Assert.DoesNotContain("I am ", reply.Draft, StringComparison.Ordinal);
+        Assert.DoesNotContain("We are ", reply.Draft, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_feature_request_reply_does_not_say_the_suggestion_was_recorded()
+    {
+        var ticket = Detail("Dark mode.", []) with { Category = TicketCategory.FeatureRequest };
+
+        var reply = await _assistant.DraftReplyAsync(ticket, CancellationToken.None);
+
+        Assert.Contains("We'll share your suggestion with our product team for consideration.", reply.Draft, StringComparison.Ordinal);
+        Assert.DoesNotContain("recorded", reply.Draft, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Summary_does_not_quote_a_comment_that_repeats_the_description()
+    {
+        var ticket = Detail(
+            "The export fails.",
+            [new CommentView(1, 1, "Priya Nair", "The export fails. Still the same.", DateTime.UtcNow)]);
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal("The export fails.", summary.Summary);
+    }
+
+    [Fact]
+    public async Task Summary_mentions_the_latest_comment_once()
+    {
+        var ticket = Detail(
+            "The export fails.",
+            [
+                new CommentView(1, 1, "Ana Souza", "We are checking.", DateTime.UtcNow),
+                new CommentView(2, 1, "Ana Souza", "A fix is coming.", DateTime.UtcNow),
+            ]);
+
+        var summary = await _assistant.SummarizeAsync(ticket, CancellationToken.None);
+
+        Assert.Equal("The export fails. Latest update from Ana Souza: A fix is coming.", summary.Summary);
+    }
 }

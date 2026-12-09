@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using System.Text.Json;
 using Anthropic;
 using Anthropic.Models.Beta.Messages;
 using Microsoft.Extensions.Logging;
@@ -14,29 +13,39 @@ public sealed class ModelAssistant(IAnthropicClient client, IOptions<AssistOptio
     private const int TriageMaxTokens = 1024;
     private const int SummaryMaxTokens = 1536;
     private const int ReplyMaxTokens = 2048;
-    private const int CommentsSent = 8;
+
+    // Limits on what leaves the service, whatever the ticket holds.
+    private const int TitleLimit = 200;
+    private const int DescriptionLimit = 4000;
+    private const int CommentsSent = 10;
+    private const int CommentLimit = 1000;
+
+    // Serialising the ticket as JSON escapes quotes and angle brackets, so customer text cannot close or fake
+    // any structure in the prompt.
+    private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<TriageSuggestion> TriageAsync(TriageRequest request, CancellationToken cancellationToken)
     {
-        var text = $"""
-            <ticket>
-            Title: {PiiRedactor.Redact(request.Title)}
-            Description: {PiiRedactor.Redact(request.Description)}
-            </ticket>
-            """;
+        var payload = JsonSerializer.Serialize(
+            new
+            {
+                title = Clip(PiiRedactor.Redact(request.Title), TitleLimit),
+                description = Clip(PiiRedactor.Redact(request.Description), DescriptionLimit),
+            },
+            PayloadOptions);
 
         return ModelResponseParser.ParseTriage(
-            await CompleteAsync(AssistPrompts.TriagePromptV1, text, AssistSchemas.Triage, TriageMaxTokens, cancellationToken));
+            await CompleteAsync(AssistPrompts.TriagePromptV2, payload, AssistSchemas.Triage, TriageMaxTokens, cancellationToken));
     }
 
     public async Task<AssistSummary> SummarizeAsync(TicketDetail ticket, CancellationToken cancellationToken) =>
         ModelResponseParser.ParseSummary(
-            await CompleteAsync(AssistPrompts.SummaryPromptV1, Describe(ticket), AssistSchemas.Summary, SummaryMaxTokens, cancellationToken));
+            await CompleteAsync(AssistPrompts.SummaryPromptV2, Describe(ticket), AssistSchemas.Summary, SummaryMaxTokens, cancellationToken));
 
     public async Task<AssistReplyDraft> DraftReplyAsync(TicketDetail ticket, CancellationToken cancellationToken)
     {
         var reply = ModelResponseParser.ParseReply(
-            await CompleteAsync(AssistPrompts.ReplyPromptV1, Describe(ticket), AssistSchemas.Reply, ReplyMaxTokens, cancellationToken));
+            await CompleteAsync(AssistPrompts.ReplyPromptV2, Describe(ticket), AssistSchemas.Reply, ReplyMaxTokens, cancellationToken));
 
         var firstName = ticket.CustomerName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there";
 
@@ -44,55 +53,83 @@ public sealed class ModelAssistant(IAnthropicClient client, IOptions<AssistOptio
     }
 
     private async Task<string> CompleteAsync(
-        string system, string ticketText, IReadOnlyDictionary<string, System.Text.Json.JsonElement> schema, int maxTokens, CancellationToken cancellationToken)
+        string system, string payload, IReadOnlyDictionary<string, JsonElement> schema, int maxTokens, CancellationToken cancellationToken)
     {
+        // One deadline for the whole call. When it fires the caller's token is still live, which is how
+        // FallbackAssistant tells it apart from the caller giving up.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(options.Value.TimeoutSeconds));
+
         var message = await client.Beta.Messages.Create(
             new MessageCreateParams
             {
                 Model = options.Value.Model,
                 MaxTokens = maxTokens,
                 System = system,
-                Messages = [new BetaUserMessageParam { Content = ticketText }],
+                Messages = [new BetaUserMessageParam { Content = payload }],
                 OutputConfig = new() { Effort = Effort.Low, Format = new BetaJsonOutputFormat { Schema = schema } },
                 Betas = ["server-side-fallback-2026-07-01"],
                 Fallbacks = new Default(),
             },
-            cancellationToken);
+            deadline.Token);
+
+        // With the fallback beta the model that answered can differ from the one requested.
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug("Assist answer served by model {Model}", message.Model);
+        }
 
         var stopReason = message.StopReason?.Raw();
         if (stopReason is "refusal" or "max_tokens")
         {
-            logger.LogWarning("The model stopped with {StopReason}; using the rules assistant", stopReason);
-            throw new AssistRefusedException(stopReason);
+            throw new AssistIncompleteResponseException(stopReason);
         }
 
-        foreach (var block in message.Content)
+        if (stopReason != "end_turn")
         {
-            if (block.TryPickText(out var text))
-            {
-                return text.Text;
-            }
+            throw new AssistResponseException($"Unexpected stop reason '{stopReason ?? "none"}'.");
         }
 
-        throw new AssistResponseException("The response had no text block.");
+        if (message.Content is not [var only] || !only.TryPickText(out var text))
+        {
+            throw new AssistResponseException("The response must hold exactly one text block.");
+        }
+
+        return text.Text;
     }
 
     private static string Describe(TicketDetail ticket)
     {
         var customer = ticket.CustomerName;
-        var text = new StringBuilder()
-            .AppendLine("<ticket>")
-            .AppendLine(CultureInfo.InvariantCulture, $"Customer: {PiiRedactor.CustomerPlaceholder}")
-            .AppendLine(CultureInfo.InvariantCulture, $"Title: {PiiRedactor.Redact(ticket.Title, customer)}")
-            .AppendLine(CultureInfo.InvariantCulture, $"Status: {ticket.Status}; priority: {ticket.Priority}; category: {ticket.Category}")
-            .AppendLine(CultureInfo.InvariantCulture, $"Description: {PiiRedactor.Redact(ticket.Description, customer)}");
 
-        foreach (var comment in ticket.Comments.TakeLast(CommentsSent))
+        return JsonSerializer.Serialize(
+            new
+            {
+                customer = PiiRedactor.CustomerPlaceholder,
+                title = Clip(PiiRedactor.Redact(ticket.Title, customer), TitleLimit),
+                status = ticket.Status.ToString(),
+                priority = ticket.Priority.ToString(),
+                category = ticket.Category.ToString(),
+                description = Clip(PiiRedactor.Redact(ticket.Description, customer), DescriptionLimit),
+                comments = ticket.Comments.TakeLast(CommentsSent).Select(comment => new
+                {
+                    from = string.Equals(comment.Author, customer, StringComparison.OrdinalIgnoreCase) ? "customer" : "agent",
+                    text = Clip(PiiRedactor.Redact(comment.Body, customer), CommentLimit),
+                }),
+            },
+            PayloadOptions);
+    }
+
+    // Clips after redaction so a cut can never leave half of a pattern the redactor would have caught.
+    private static string Clip(string text, int limit)
+    {
+        if (text.Length <= limit)
         {
-            var author = string.Equals(comment.Author, customer, StringComparison.OrdinalIgnoreCase) ? "customer" : "agent";
-            text.AppendLine(CultureInfo.InvariantCulture, $"Comment from {author}: {PiiRedactor.Redact(comment.Body, customer)}");
+            return text;
         }
 
-        return text.AppendLine("</ticket>").ToString();
+        var end = char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit;
+
+        return text[..end];
     }
 }

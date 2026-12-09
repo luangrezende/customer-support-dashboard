@@ -33,7 +33,8 @@ internal static class AssistServiceCollectionExtensions
         {
             ApiKey = apiKey,
             Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds),
-            MaxRetries = options.MaxRetries,
+            // A retry would blow the end-to-end deadline; the rules assistant is the second attempt.
+            MaxRetries = 0,
         });
         services.AddSingleton<ModelAssistant>();
 

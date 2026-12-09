@@ -8,7 +8,6 @@ public sealed class AssistOptions
 
     public string Model { get; init; } = "claude-opus-5-5";
 
-    public int TimeoutSeconds { get; init; } = 15;
-
-    public int MaxRetries { get; init; } = 1;
+    // Hard limit for one model call from start to finish; when it passes, the rules assistant answers instead.
+    public int TimeoutSeconds { get; init; } = 12;
 }
