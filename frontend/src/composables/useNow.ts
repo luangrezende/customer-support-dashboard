@@ -1,6 +1,6 @@
 import { onScopeDispose, readonly, ref } from 'vue'
 
-const TICK_MS = 30_000
+const TICK_MS = 60_000
 const now = ref(Date.now())
 let subscribers = 0
 let timer: ReturnType<typeof setInterval> | undefined

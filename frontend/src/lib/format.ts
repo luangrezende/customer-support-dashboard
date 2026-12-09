@@ -8,6 +8,7 @@ const AT_RISK_SHARE = 0.25
 
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const shortDateWithYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const utcDayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const dateTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 
 /** Compact, rounded-down duration: deadlines should never look further away than they are. */
@@ -28,6 +29,11 @@ export function formatRelativeTime(iso: string, now: number): string {
 
 export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
+}
+
+/** Formats a YYYY-MM-DD filter day as written, without shifting it into the local time zone. */
+export function formatDay(day: string): string {
+  return utcDayFormat.format(new Date(`${day}T00:00:00Z`))
 }
 
 interface SlaClock {

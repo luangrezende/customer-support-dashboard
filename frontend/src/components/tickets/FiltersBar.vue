@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Search } from 'lucide-vue-next'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Search, X } from 'lucide-vue-next'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import MultiSelect from '@/components/ui/MultiSelect.vue'
 import { useDebouncedRef } from '@/composables/useDebouncedRef'
 import type { FilterPatch } from '@/composables/useTicketRouting'
+import { formatDay } from '@/lib/format'
 import { CATEGORY_LABELS, PRIORITY_META, SLA_META, SORT_LABELS, STATUS_META } from '@/lib/ticketMeta'
 import {
+  DATE_KEYS,
   SLA_STATES,
   SORT_FIELDS,
   TICKET_CATEGORIES,
@@ -16,7 +18,7 @@ import {
 } from '@/lib/ticketQuery'
 import type { SortField, TicketQuery } from '@/types/query'
 
-const SEARCH_DEBOUNCE_MS = 250
+const SEARCH_DEBOUNCE_MS = 300
 
 const props = defineProps<{
   query: TicketQuery
@@ -60,6 +62,20 @@ const status = multi('status')
 const priority = multi('priority')
 const category = multi('category')
 const sla = multi('sla')
+
+const DATE_LABELS: Record<(typeof DATE_KEYS)[number], string> = {
+  createdFrom: 'Created from',
+  createdTo: 'Created until',
+  resolvedFrom: 'Resolved from',
+  resolvedTo: 'Resolved until',
+}
+
+const dateChips = computed(() =>
+  DATE_KEYS.flatMap((key) => {
+    const day = props.query[key]
+    return day ? [{ key, label: `${DATE_LABELS[key]} ${formatDay(day)}` }] : []
+  }),
+)
 
 function onAssignee(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
@@ -129,6 +145,20 @@ defineExpose({
         </select>
       </label>
     </div>
+
+    <ul v-if="dateChips.length" class="flex flex-wrap gap-2">
+      <li v-for="chip in dateChips" :key="chip.key">
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 text-sm text-indigo-800 hover:bg-indigo-100 sm:min-h-8"
+          :aria-label="`Remove filter: ${chip.label}`"
+          @click="emit('update', { [chip.key]: null })"
+        >
+          {{ chip.label }}
+          <X class="size-3.5" aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
 
     <div class="flex items-center gap-2 lg:ml-auto">
       <BaseButton v-if="filtersActive" variant="ghost" size="sm" @click="emit('clear')">

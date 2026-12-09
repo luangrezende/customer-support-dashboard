@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeSla, formatDuration, formatRelativeTime, slaStateAt } from './format'
+import { describeSla, formatDay, formatDuration, formatRelativeTime, slaStateAt } from './format'
 
 const NOW = Date.parse('2026-03-10T12:00:00Z')
 const minutes = (n: number) => n * 60_000
@@ -78,5 +78,11 @@ describe('describeSla', () => {
     const base = { createdAt: iso(-hours(30)), dueAt: iso(-hours(6)) }
     expect(describeSla({ ...base, resolvedAt: iso(-hours(10)) }, NOW).label).toBe('Met')
     expect(describeSla({ ...base, resolvedAt: iso(-hours(1)) }, NOW).label).toBe('Missed')
+  })
+})
+
+describe('formatDay', () => {
+  it('keeps the calendar day regardless of the local time zone', () => {
+    expect(formatDay('2026-12-08')).toBe('Dec 8')
   })
 })
