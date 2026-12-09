@@ -43,7 +43,14 @@ public sealed class CommentService(
         ticket.Comments.Add(comment);
         ticket.Events.Add(new TicketEvent { Actor = actor, At = now, Kind = TicketEventKind.Commented });
 
-        await repository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await repository.SaveChangesAsync(cancellationToken);
+        }
+        catch (RowMissingException)
+        {
+            return Error.TicketNotFound(ticketId);
+        }
 
         return comment.ToView();
     }
@@ -70,7 +77,14 @@ public sealed class CommentService(
             Kind = TicketEventKind.DeletedComment,
         });
 
-        await repository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await repository.SaveChangesAsync(cancellationToken);
+        }
+        catch (RowMissingException)
+        {
+            return Error.CommentNotFound(commentId);
+        }
 
         return Result.Success;
     }

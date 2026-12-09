@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SupportDesk.Application.Common;
 using SupportDesk.Application.Tickets;
@@ -12,6 +13,7 @@ namespace SupportDesk.Infrastructure.Persistence;
 public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepository
 {
     private const int TrendDays = 7;
+    private const int ForeignKeyViolation = 787;
 
     public async Task<TicketSearchResult> SearchAsync(TicketQuery query, DateTime now, CancellationToken cancellationToken)
     {
@@ -147,6 +149,10 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
         catch (DbUpdateConcurrencyException exception)
         {
             var conflicting = exception.Entries.Where(entry => entry.Entity is Ticket).ToList();
+            if (conflicting.Count == 0 && exception.Entries.Any(entry => entry.Entity is Comment))
+            {
+                throw new RowMissingException(MissingRow.Comment, exception);
+            }
 
             int? currentVersion = null;
             if (conflicting is [var only])
@@ -157,6 +163,11 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
 
             var ids = conflicting.Select(entry => ((Ticket)entry.Entity).Id).ToList();
             throw new ConcurrencyConflictException(ids, currentVersion, exception);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyViolation })
+        {
+            // Children are only ever inserted under a ticket that was loaded a moment earlier.
+            throw new RowMissingException(MissingRow.Ticket, exception);
         }
     }
 
