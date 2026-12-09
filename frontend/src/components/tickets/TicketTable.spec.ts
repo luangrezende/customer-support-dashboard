@@ -35,10 +35,42 @@ describe('TicketTable', () => {
     expect(rows[1]!.text()).toContain('Unassigned')
   })
 
-  it('shows the customer name with the email under it', () => {
-    const cell = mountTable().findAll('tbody tr')[0]!.findAll('td')[2]!
+  it('puts number, customer, update time and comments on one meta line under the title', () => {
+    const cell = mountTable({
+      tickets: [makeSummary({ id: 1063, commentCount: 2, updatedAt: '2026-03-10T09:00:00Z' })],
+    }).findAll('tbody tr')[0]!.findAll('td')[2]!
 
-    expect(cell.findAll('p').map((line) => line.text())).toEqual(['Maya Chen', 'maya.chen@example.com'])
+    expect(cell.find('p').text().replace(/\s+/g, ' ')).toBe('#1063 · Maya Chen · updated 3h ago · 2 comments')
+  })
+
+  it('falls back to the email when the customer has no name', () => {
+    const cell = mountTable({ tickets: [makeSummary({ customerName: null })] }).findAll('tbody tr')[0]!.findAll('td')[2]!
+
+    expect(cell.find('p').text()).toContain('maya.chen@example.com')
+  })
+
+  it('says why each row needs attention only in the attention view', () => {
+    const tickets = [
+      makeSummary({ id: 1, slaState: 'breached' }),
+      makeSummary({ id: 2, slaState: 'atRisk', assignee: 'Ana Souza' }),
+      makeSummary({ id: 3, priority: 'High', assignee: null }),
+    ]
+
+    const reasons = mountTable({ tickets, attention: true })
+      .findAll('tbody tr')
+      .map((row) => row.findAll('td')[2]!.findAll('span').at(-1)!.text())
+    expect(reasons).toEqual(['Breached', 'At risk', 'High · unassigned'])
+    expect(mountTable({ tickets }).text()).not.toContain('Breached')
+  })
+
+  it('opens the row menu without opening the ticket', async () => {
+    const wrapper = mountTable()
+
+    await wrapper.find('button[aria-label="Actions for ticket #1001"]').trigger('click')
+    await wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Edit')!.trigger('click')
+
+    expect(wrapper.emitted('open')).toBeUndefined()
+    expect(wrapper.emitted('action')?.[0]?.[1]).toBe('edit')
   })
 
   it('marks Created as the sorted column by default', () => {
@@ -58,7 +90,7 @@ describe('TicketTable', () => {
   it('toggles selection without opening the ticket', async () => {
     const wrapper = mountTable()
 
-    await wrapper.findAll('tbody input[type="checkbox"]')[0]!.trigger('change')
+    await wrapper.findAll('tbody input[type="checkbox"]')[0]!.setValue(true)
 
     expect(wrapper.emitted('toggle')).toEqual([[1001]])
     expect(wrapper.emitted('open')).toBeUndefined()
