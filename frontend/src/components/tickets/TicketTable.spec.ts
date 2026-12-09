@@ -35,6 +35,18 @@ describe('TicketTable', () => {
     expect(rows[1]!.text()).toContain('Unassigned')
   })
 
+  it('shows the customer name with the email under it', () => {
+    const cell = mountTable().findAll('tbody tr')[0]!.findAll('td')[2]!
+
+    expect(cell.findAll('p').map((line) => line.text())).toEqual(['Maya Chen', 'maya.chen@example.com'])
+  })
+
+  it('marks Created as the sorted column by default', () => {
+    const header = mountTable().findAll('th').find((th) => th.text().includes('Created'))!
+
+    expect(header.attributes('aria-sort')).toBe('descending')
+  })
+
   it('emits open with the ticket id when a row is clicked', async () => {
     const wrapper = mountTable()
 
