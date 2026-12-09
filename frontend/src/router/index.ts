@@ -11,7 +11,7 @@ export const router = createRouter({
       component: TicketsView,
       children: [
         {
-          path: 'tickets/:id(\d+)',
+          path: 'tickets/:id(\\d+)',
           name: 'ticket',
           component: TicketDrawer,
           props: (route) => ({ id: Number(route.params.id) }),
