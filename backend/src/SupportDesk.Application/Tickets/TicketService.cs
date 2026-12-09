@@ -25,7 +25,7 @@ public sealed class TicketService(
 
         var now = Now();
         var found = await repository.SearchAsync(query, now, cancellationToken);
-        var items = found.Rows.Select(row => row.Ticket.ToSummary(row.CommentCount, now)).ToList();
+        var items = found.Rows.Select(row => row.ToSummary(now)).ToList();
 
         return new TicketPage(items, found.Total, query.Page, query.PageSize);
     }
@@ -79,6 +79,11 @@ public sealed class TicketService(
         if (ticket.Version != request.Version)
         {
             return Error.VersionConflict(id, ticket.Version);
+        }
+
+        if (TicketPatcher.CheckCustomerContact(ticket, request) is { } missingContact)
+        {
+            return missingContact;
         }
 
         var now = Now();
@@ -164,6 +169,9 @@ public sealed class TicketService(
             Record(ticket, TicketPatcher.Apply(ticket, patch, now), actor, now);
         }
 
+        // Read before saving: once the changes are committed nothing may fail while the response is built.
+        var commentCounts = await repository.CountCommentsAsync(ids, cancellationToken);
+
         try
         {
             await repository.SaveChangesAsync(cancellationToken);
@@ -173,7 +181,6 @@ public sealed class TicketService(
             return Error.BulkConflict(conflict.TicketIds);
         }
 
-        var commentCounts = await repository.CountCommentsAsync(ids, cancellationToken);
         var updated = ids.Select(id => tickets[id].ToSummary(commentCounts.GetValueOrDefault(id), now)).ToList();
 
         return new BulkUpdateResult(updated);

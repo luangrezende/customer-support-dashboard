@@ -34,6 +34,26 @@ public sealed class ValidatorTests
     }
 
     [Fact]
+    public void Create_reports_the_missing_contact_under_customerName()
+    {
+        var request = ValidCreate() with { CustomerName = "  ", CustomerEmail = null };
+
+        var errors = new CreateTicketRequestValidator(Team).Validate(request).Errors;
+
+        Assert.Contains(errors, e => e.PropertyName == "CustomerName" && e.ErrorMessage.Contains("name or", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Create_accepts_an_email_without_a_name_and_checks_its_format_when_present()
+    {
+        var validator = new CreateTicketRequestValidator(Team);
+
+        Assert.True(validator.Validate(ValidCreate() with { CustomerName = null, CustomerEmail = "priya@example.com" }).IsValid);
+        Assert.False(validator.Validate(ValidCreate() with { CustomerName = "Priya Nair", CustomerEmail = "priya@" }).IsValid);
+        Assert.False(validator.Validate(ValidCreate() with { CustomerName = null, CustomerEmail = "not-an-email" }).IsValid);
+    }
+
+    [Fact]
     public void Create_rejects_invalid_emails_and_unknown_assignees_and_missing_priority()
     {
         var validator = new CreateTicketRequestValidator(Team);
@@ -63,11 +83,26 @@ public sealed class ValidatorTests
     }
 
     [Fact]
-    public void Update_accepts_null_only_for_the_assignee()
+    public void Update_accepts_null_for_assignee_name_and_email_but_not_for_other_fields()
     {
-        var request = new UpdateTicketRequest(1, default, default, default, default, default, default, default, new(true, null));
+        var validator = new UpdateTicketRequestValidator(Team);
 
-        Assert.True(new UpdateTicketRequestValidator(Team).Validate(request).IsValid);
+        Assert.True(validator.Validate(new UpdateTicketRequest(1, default, default, default, default, default, default, default, new(true, null))).IsValid);
+        Assert.True(validator.Validate(new UpdateTicketRequest(1, default, default, new(true, null), default, default, default, default, default)).IsValid);
+        Assert.True(validator.Validate(new UpdateTicketRequest(1, default, default, default, new(true, null), default, default, default, default)).IsValid);
+        Assert.False(validator.Validate(new UpdateTicketRequest(1, new(true, null), default, default, default, default, default, default, default)).IsValid);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Update_rejects_blank_customer_name_and_email(string blank)
+    {
+        var request = new UpdateTicketRequest(1, default, default, new(true, blank), new(true, blank), default, default, default, default);
+
+        var names = new UpdateTicketRequestValidator(Team).Validate(request).Errors.Select(e => e.PropertyName).Distinct().Order();
+
+        Assert.Equal(["CustomerEmail", "CustomerName"], names);
     }
 
     [Fact]
@@ -90,6 +125,9 @@ public sealed class ValidatorTests
     [InlineData(1, 0, false)]
     [InlineData(1, 101, false)]
     [InlineData(1, 100, true)]
+    [InlineData(10_000, 100, true)]
+    [InlineData(10_001, 25, false)]
+    [InlineData(int.MaxValue, 100, false)]
     public void List_paging_is_bounded(int page, int pageSize, bool valid) =>
         Assert.Equal(valid, new TicketQueryValidator().Validate(new TicketQuery(Page: page, PageSize: pageSize)).IsValid);
 

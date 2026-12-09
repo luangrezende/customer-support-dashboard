@@ -1,12 +1,34 @@
 using SupportDesk.Application.Comments;
 using SupportDesk.Application.Tickets.Dtos;
 using SupportDesk.Domain.Entities;
+using SupportDesk.Domain.Sla;
 
 namespace SupportDesk.Application.Tickets;
 
 internal static class TicketMapper
 {
     public static TicketSummary ToSummary(this Ticket ticket, int commentCount, DateTime now) =>
+        ticket.ToRow(commentCount).ToSummary(now);
+
+    public static TicketSummary ToSummary(this TicketListRow row, DateTime now) =>
+        new(
+            row.Id,
+            row.Title,
+            row.CustomerName,
+            row.CustomerEmail,
+            row.Status,
+            row.Priority,
+            row.Category,
+            row.Assignee,
+            row.CreatedAt,
+            row.UpdatedAt,
+            row.ResolvedAt,
+            row.DueAt,
+            SlaPolicy.Evaluate(row.CreatedAt, row.DueAt, row.ResolvedAt, now),
+            row.Version,
+            row.CommentCount);
+
+    private static TicketListRow ToRow(this Ticket ticket, int commentCount) =>
         new(
             ticket.Id,
             ticket.Title,
@@ -20,7 +42,6 @@ internal static class TicketMapper
             ticket.UpdatedAt,
             ticket.ResolvedAt,
             ticket.DueAt,
-            ticket.GetSlaState(now),
             ticket.Version,
             commentCount);
 

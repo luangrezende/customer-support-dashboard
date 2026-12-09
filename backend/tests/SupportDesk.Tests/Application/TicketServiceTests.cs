@@ -104,17 +104,6 @@ public sealed class TicketServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Customer_name_cannot_be_cleared()
-    {
-        var ticket = await _env.CreateAsync();
-
-        var result = await _env.Tickets.UpdateAsync(ticket.Id, Patch(1, customerName: Text(null)), "Tester", CancellationToken.None);
-
-        Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);
-        Assert.Contains("customerName", result.Error.Details!.Keys);
-    }
-
-    [Fact]
     public async Task Lowering_the_priority_does_not_extend_the_deadline()
     {
         var ticket = await _env.CreateAsync(priority: TicketPriority.High);
@@ -204,5 +193,215 @@ public sealed class TicketServiceTests : IDisposable
         Assert.Contains(
             (await _env.Tickets.GetAsync(ticket.Id, CancellationToken.None)).Value.History,
             e => e.Kind == TicketEventKind.DeletedComment);
+    }
+
+    [Fact]
+    public async Task Reprioritizing_a_resolved_ticket_keeps_the_deadline_and_the_met_sla()
+    {
+        var ticket = await _env.CreateAsync(priority: TicketPriority.Low);
+        _env.Clock.Advance(TimeSpan.FromHours(2));
+        var resolved = (await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(1, status: Set<TicketStatus?>(TicketStatus.Resolved)), "Tester", CancellationToken.None)).Value;
+        _env.Clock.Advance(TimeSpan.FromHours(5));
+
+        var result = (await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(resolved.Version, priority: Set<TicketPriority?>(TicketPriority.High)), "Tester", CancellationToken.None)).Value;
+
+        Assert.Equal(TicketPriority.High, result.Priority);
+        Assert.Equal(ticket.DueAt, result.DueAt);
+        Assert.Equal(SlaState.Met, result.SlaState);
+    }
+
+    [Fact]
+    public async Task Resolving_and_raising_the_priority_in_one_request_leaves_the_deadline_alone()
+    {
+        var ticket = await _env.CreateAsync(priority: TicketPriority.Low);
+        _env.Clock.Advance(TimeSpan.FromHours(12));
+
+        var result = (await _env.Tickets.UpdateAsync(
+            ticket.Id,
+            Patch(1, status: Set<TicketStatus?>(TicketStatus.Resolved), priority: Set<TicketPriority?>(TicketPriority.High)),
+            "Tester",
+            CancellationToken.None)).Value;
+
+        Assert.Equal(ticket.DueAt, result.DueAt);
+        Assert.Equal(SlaState.Met, result.SlaState);
+    }
+
+    [Fact]
+    public async Task Reopening_and_raising_the_priority_in_one_request_brings_the_deadline_forward()
+    {
+        var ticket = await _env.CreateAsync(priority: TicketPriority.Low);
+        _env.Clock.Advance(TimeSpan.FromHours(1));
+        var resolved = (await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(1, status: Set<TicketStatus?>(TicketStatus.Resolved)), "Tester", CancellationToken.None)).Value;
+
+        var result = (await _env.Tickets.UpdateAsync(
+            ticket.Id,
+            Patch(resolved.Version, status: Set<TicketStatus?>(TicketStatus.Open), priority: Set<TicketPriority?>(TicketPriority.High)),
+            "Tester",
+            CancellationToken.None)).Value;
+
+        Assert.Equal(ticket.CreatedAt.AddHours(8), result.DueAt);
+        Assert.Null(result.ResolvedAt);
+    }
+
+    [Fact]
+    public async Task A_demoted_ticket_is_not_at_risk_while_most_of_its_window_is_left()
+    {
+        // High 8h window, demoted to Low: the deadline stays at 8h, so at 1h it is on track and at 7h it is at risk.
+        var ticket = await _env.CreateAsync(priority: TicketPriority.High);
+        await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(1, priority: Set<TicketPriority?>(TicketPriority.Low)), "Tester", CancellationToken.None);
+
+        _env.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(SlaState.OnTrack, (await _env.Tickets.GetAsync(ticket.Id, CancellationToken.None)).Value.SlaState);
+
+        _env.Clock.Advance(TimeSpan.FromHours(6));
+        Assert.Equal(SlaState.AtRisk, (await _env.Tickets.GetAsync(ticket.Id, CancellationToken.None)).Value.SlaState);
+    }
+
+    [Fact]
+    public async Task A_ticket_raised_from_low_is_judged_against_its_new_window()
+    {
+        var ticket = await _env.CreateAsync(priority: TicketPriority.Low);
+        await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(1, priority: Set<TicketPriority?>(TicketPriority.High)), "Tester", CancellationToken.None);
+
+        _env.Clock.Advance(TimeSpan.FromHours(7));
+
+        Assert.Equal(SlaState.AtRisk, (await _env.Tickets.GetAsync(ticket.Id, CancellationToken.None)).Value.SlaState);
+    }
+
+    [Fact]
+    public async Task Customer_name_is_kept_when_absent_and_cleared_by_null_when_an_email_remains()
+    {
+        var ticket = await _env.CreateAsync(customerName: "Priya Nair", customerEmail: "priya@example.com");
+
+        var unchanged = (await _env.Tickets.UpdateAsync(ticket.Id, Patch(1, title: Text("Another title")), "Tester", CancellationToken.None)).Value;
+        Assert.Equal("Priya Nair", unchanged.CustomerName);
+
+        var cleared = (await _env.Tickets.UpdateAsync(ticket.Id, Patch(2, customerName: Text(null)), "Tester", CancellationToken.None)).Value;
+        Assert.Null(cleared.CustomerName);
+        Assert.Equal("priya@example.com", cleared.CustomerEmail);
+        Assert.Contains(cleared.History, e => e.Field == "customerName" && e.From == "Priya Nair" && e.To is null);
+    }
+
+    [Fact]
+    public async Task Customer_email_can_be_cleared_when_a_name_remains()
+    {
+        var ticket = await _env.CreateAsync(customerName: "Priya Nair", customerEmail: "priya@example.com");
+
+        var cleared = (await _env.Tickets.UpdateAsync(ticket.Id, Patch(1, customerEmail: Text(null)), "Tester", CancellationToken.None)).Value;
+
+        Assert.Null(cleared.CustomerEmail);
+        Assert.Equal("Priya Nair", cleared.CustomerName);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task A_blank_customer_name_or_email_is_rejected_rather_than_cleared(string blank)
+    {
+        var ticket = await _env.CreateAsync(customerName: "Priya Nair", customerEmail: "priya@example.com");
+
+        var name = await _env.Tickets.UpdateAsync(ticket.Id, Patch(1, customerName: Text(blank)), "Tester", CancellationToken.None);
+        var email = await _env.Tickets.UpdateAsync(ticket.Id, Patch(1, customerEmail: Text(blank)), "Tester", CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.ValidationFailed, name.Error.Code);
+        Assert.Contains("customerName", name.Error.Details!.Keys);
+        Assert.Equal(ErrorCodes.ValidationFailed, email.Error.Code);
+        Assert.Contains("customerEmail", email.Error.Details!.Keys);
+    }
+
+    [Fact]
+    public async Task Clearing_both_contact_fields_is_rejected_on_both_keys_and_changes_nothing()
+    {
+        var ticket = await _env.CreateAsync(customerName: "Priya Nair", customerEmail: "priya@example.com");
+
+        var result = await _env.Tickets.UpdateAsync(
+            ticket.Id,
+            Patch(1, title: Text("A new title"), customerName: Text(null), customerEmail: Text(null)),
+            "Tester",
+            CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);
+        Assert.Contains("customerName", result.Error.Details!.Keys);
+        Assert.Contains("customerEmail", result.Error.Details!.Keys);
+
+        var stored = (await _env.Tickets.GetAsync(ticket.Id, CancellationToken.None)).Value;
+        Assert.Equal(1, stored.Version);
+        Assert.Equal("Cannot export report", stored.Title);
+        Assert.Single(stored.History);
+    }
+
+    [Fact]
+    public async Task Clearing_the_only_contact_field_is_rejected()
+    {
+        var ticket = await _env.CreateAsync(customerName: "Priya Nair", customerEmail: null);
+
+        var result = await _env.Tickets.UpdateAsync(ticket.Id, Patch(1, customerName: Text(null)), "Tester", CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);
+        Assert.Contains("customerName", result.Error.Details!.Keys);
+        Assert.Contains("customerEmail", result.Error.Details!.Keys);
+    }
+
+    [Fact]
+    public async Task Clearing_one_field_while_setting_the_other_in_the_same_request_is_allowed()
+    {
+        var ticket = await _env.CreateAsync(customerName: "Priya Nair", customerEmail: null);
+
+        var result = await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(1, customerName: Text(null), customerEmail: Text("priya@example.com")), "Tester", CancellationToken.None);
+
+        Assert.Null(result.Value.CustomerName);
+        Assert.Equal("priya@example.com", result.Value.CustomerEmail);
+    }
+
+    [Fact]
+    public async Task Resolutions_in_the_trend_come_from_history_so_a_reopened_ticket_still_counts()
+    {
+        var ticket = await _env.CreateAsync();
+        var resolved = (await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(1, status: Set<TicketStatus?>(TicketStatus.Resolved)), "Tester", CancellationToken.None)).Value;
+        _env.Clock.Advance(TimeSpan.FromDays(1));
+        await _env.Tickets.UpdateAsync(
+            ticket.Id, Patch(resolved.Version, status: Set<TicketStatus?>(TicketStatus.Open)), "Tester", CancellationToken.None);
+
+        var trend = (await _env.Tickets.GetOverviewAsync(CancellationToken.None)).Trend;
+
+        Assert.Equal(1, trend[^2].Resolved);
+        Assert.Equal(0, trend[^1].Resolved);
+        Assert.Equal(1, trend[^2].Created);
+    }
+
+    [Fact]
+    public async Task Bulk_update_returns_comment_counts_for_every_ticket()
+    {
+        var first = await _env.CreateAsync("First ticket");
+        await _env.Comments.AddAsync(first.Id, new("Looking into it"), "Chloe Martin", CancellationToken.None);
+
+        var result = await _env.Tickets.BulkUpdateAsync(
+            new BulkUpdateRequest([new(first.Id, 1)], Set<TicketStatus?>(TicketStatus.InProgress), default, default),
+            "Tester",
+            CancellationToken.None);
+
+        Assert.Equal(1, Assert.Single(result.Value.Updated).CommentCount);
+    }
+
+    [Fact]
+    public async Task The_list_returns_summary_fields_with_the_comment_count()
+    {
+        var ticket = await _env.CreateAsync(priority: TicketPriority.High);
+        await _env.Comments.AddAsync(ticket.Id, new("One"), "Chloe Martin", CancellationToken.None);
+        await _env.Comments.AddAsync(ticket.Id, new("Two"), "Chloe Martin", CancellationToken.None);
+
+        var page = (await _env.Tickets.ListAsync(new TicketQuery(), CancellationToken.None)).Value;
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal(2, item.CommentCount);
+        Assert.Equal(ticket.DueAt, item.DueAt);
+        Assert.Equal(SlaState.OnTrack, item.SlaState);
     }
 }

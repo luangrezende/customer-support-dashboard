@@ -7,9 +7,12 @@ public sealed class TicketQueryValidator : AbstractValidator<TicketQuery>
 {
     public const int MaxPageSize = 100;
 
+    // Keeps (page - 1) * pageSize far from int overflow.
+    public const int MaxPage = 10_000;
+
     public TicketQueryValidator()
     {
-        RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
+        RuleFor(x => x.Page).InclusiveBetween(1, MaxPage);
         RuleFor(x => x.PageSize).InclusiveBetween(1, MaxPageSize);
         RuleFor(x => x.Q).MaximumLength(200);
         RuleFor(x => x.Assignee).MaximumLength(TicketValidationRules.CustomerNameMax);
