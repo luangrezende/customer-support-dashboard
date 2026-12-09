@@ -171,7 +171,7 @@ frontend/
   - The URL owns filters, sorting, paging and the open ticket.
   - Pinia holds what the server returned.
   - Responses that arrive out of order are dropped.
-  - After every change the list and the summary are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible.
+  - After every change the list and the summary are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible. The refresh can be paused from the keyboard menu in the header.
 - **Assist safety:**
   - Ticket text is sent as data inside a JSON payload. The prompt treats it as untrusted, never as instructions.
   - Emails, phone numbers, card numbers, credentials and the customer name are masked before anything leaves the server. The masking is best effort, not anonymization.
@@ -185,11 +185,11 @@ frontend/
 - **Team workload and 7-day trend:** they answer "who can take this ticket?" and "are we keeping up?" without leaving the page.
 - **Summary numbers that open filtered lists:** every number on the page is one click from the tickets behind it.
 - **Protection against overwriting changes:** the first thing that goes wrong when several people work the same queue.
-- **Bulk changes:** closing or reassigning tickets one by one is the slowest part of a morning clean-up.
+- **Bulk changes:** closing or reassigning tickets one by one is the slowest part of a morning clean-up. The confirmation toast offers Undo for 10 seconds; a ticket someone changed in between is left alone.
 - **Assist:** summaries and reply drafts save time on long threads, and triage hints keep new tickets consistent. Assist works without a key and never acts on its own.
 - **Deep links and URL state:** a manager can send "these tickets" or "this ticket" to a teammate.
 - **Keyboard and accessibility:**
-  - Shortcuts: `/` search, `N` new ticket, `Esc` close.
+  - Shortcuts: `/` search, `N` new ticket, `Esc` close. The single-key ones can be turned off from the keyboard menu in the header; `Esc` always works.
   - Focus returns to where it was after closing a dialog or the drawer.
   - Unsaved edits are not lost by accident.
   - Below 1024 px wide the table becomes a card list.
@@ -222,7 +222,7 @@ docker run --rm -p 8080:8080 supportdesk         # http://localhost:8080
   - Sign-in, roles and per-team queues.
   - Live updates over SignalR instead of a one-minute refresh.
   - SLA business hours and a "waiting on customer" state that pauses the clock.
-  - Server-side undo with explicit rules for what can be reverted.
+  - Server-side undo. Bulk undo today sends the old values back from the browser, so it cannot lengthen a due date that a priority raise shortened, nor restore a ticket's original resolved time.
   - Assist evaluation against a labelled set of real tickets, with prompt versions tracked in the results.
 - **Production:**
   - Sign-in with OpenID Connect replacing the `X-Actor` header, with authorization on every write and on reading customer data.
@@ -244,7 +244,7 @@ npm run e2e                                          # Playwright, starts its ow
 npm run build                                        # production build
 ```
 
-The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`.
+The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`. To run it against a deployed instance instead, set `E2E_BASE_URL=https://host`; the tests change data there.
 
 Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with development overrides in `appsettings.Development.json`:
 
