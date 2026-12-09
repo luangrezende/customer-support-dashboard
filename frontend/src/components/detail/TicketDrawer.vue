@@ -10,6 +10,7 @@ import SlaBadge from '@/components/ui/SlaBadge.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import { useDiscardGuard } from '@/composables/useDiscardGuard'
 import { useNow } from '@/composables/useNow'
+import { useRefreshHold } from '@/composables/useRefreshHold'
 import { loadFailureHint } from '@/api/http'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { formatDateTime } from '@/lib/format'
@@ -27,7 +28,7 @@ const props = defineProps<{ id: number }>()
 
 const detail = useTicketDetailStore()
 const session = useSessionStore()
-const { ticket, status, error, conflict, saving, commentDraft, commentSaving } = storeToRefs(detail)
+const { ticket, status, error, conflict, saving, locked, commentDraft, commentSaving } = storeToRefs(detail)
 const { closeTicket } = useTicketRouting()
 const now = useNow()
 
@@ -37,6 +38,7 @@ const deleting = ref(false)
 const composer = useTemplateRef<InstanceType<typeof CommentComposer>>('composer')
 const editForm = useTemplateRef<InstanceType<typeof TicketEditForm>>('editForm')
 const guard = useDiscardGuard(() => editing.value && (editForm.value?.isDirty() ?? false))
+useRefreshHold(() => confirmingDelete.value || guard.confirming.value || commentDraft.value.trim() !== '')
 
 watch(
   () => props.id,
@@ -97,7 +99,7 @@ async function confirmDelete(): Promise<void> {
           <BaseButton size="sm" variant="ghost" aria-label="Edit ticket" :disabled="editing" @click="editing = true">
             <Pencil class="size-4" aria-hidden="true" />
           </BaseButton>
-          <BaseButton size="sm" variant="ghost" aria-label="Delete ticket" @click="confirmingDelete = true">
+          <BaseButton size="sm" variant="ghost" aria-label="Delete ticket" :disabled="locked" @click="confirmingDelete = true">
             <Trash2 class="size-4" aria-hidden="true" />
           </BaseButton>
         </template>
@@ -142,14 +144,17 @@ async function confirmDelete(): Promise<void> {
           role="alert"
           class="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
         >
-          <p class="flex-1">This ticket changed since you opened it. Your last change was not saved.</p>
+          <p class="flex-1">
+            This ticket changed since you opened it. Your last change was not saved.
+            <template v-if="editing">What you typed in the form is kept.</template>
+          </p>
           <BaseButton size="sm" @click="detail.reload()">
             <RefreshCw class="size-4" aria-hidden="true" />
             Reload
           </BaseButton>
         </div>
 
-        <TicketProperties :ticket="ticket" :team="session.team" @change="onChange" />
+        <TicketProperties :ticket="ticket" :team="session.team" :disabled="locked" @change="onChange" />
 
         <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt class="text-slate-600">Customer</dt>
@@ -209,6 +214,7 @@ async function confirmDelete(): Promise<void> {
             v-model="commentDraft"
             :author="session.currentUser"
             :sending="commentSaving"
+            :disabled="locked"
             @submit="detail.addComment(commentDraft)"
           />
         </section>

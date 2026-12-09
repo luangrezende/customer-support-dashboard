@@ -6,13 +6,13 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 const MAX_LENGTH = 2000
 const COUNTER_FROM = 1800
 
-defineProps<{ author: string; sending: boolean }>()
+const props = defineProps<{ author: string; sending: boolean; disabled: boolean }>()
 const body = defineModel<string>({ required: true })
 const emit = defineEmits<{ submit: [] }>()
 
 const id = useId()
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
-const canSend = computed(() => body.value.trim().length > 0)
+const canSend = computed(() => body.value.trim().length > 0 && !props.disabled)
 
 function submit(): void {
   if (canSend.value) emit('submit')

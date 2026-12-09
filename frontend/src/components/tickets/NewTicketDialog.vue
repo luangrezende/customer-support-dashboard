@@ -10,6 +10,7 @@ import FormField from '@/components/ui/FormField.vue'
 import SourcePill from '@/components/ui/SourcePill.vue'
 import { useAsyncTask } from '@/composables/useAsyncTask'
 import { useDiscardGuard } from '@/composables/useDiscardGuard'
+import { useRefreshHold } from '@/composables/useRefreshHold'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
   fieldErrorsFromServer,
@@ -46,6 +47,7 @@ const isDirty = () =>
   category.value !== 'General' ||
   assignee.value !== ''
 const guard = useDiscardGuard(isDirty)
+useRefreshHold(() => props.open)
 
 function requestClose(): void {
   guard.request(() => emit('close'))

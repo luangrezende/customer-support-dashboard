@@ -19,8 +19,10 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useNow } from '@/composables/useNow'
 import { useTicketRouting } from '@/composables/useTicketRouting'
+import { formatRelativeTime } from '@/lib/format'
 import { nextSort } from '@/lib/ticketQuery'
 import { loadFailureHint } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
@@ -29,20 +31,24 @@ import type { SortField } from '@/types/query'
 
 const tickets = useTicketsStore()
 const session = useSessionStore()
-const { items, total, status, error, selectedIds, selectedCount, bulkSaving, overview, pageCount } =
+const { items, total, status, error, selectedIds, selectedCount, bulkSaving, overview, refreshedAt, pageCount } =
   storeToRefs(tickets)
 const { query, openTicketId, filtersActive, updateQuery, clearFilters, openTicket } = useTicketRouting()
 const now = useNow()
 const wide = useMediaQuery('(min-width: 640px)')
 
 const newTicketOpen = ref(false)
+useAutoRefresh()
+const updatedText = computed(() =>
+  refreshedAt.value === null ? null : `Updated ${formatRelativeTime(new Date(refreshedAt.value).toISOString(), now.value)}`,
+)
 const filtersBar = useTemplateRef<InstanceType<typeof FiltersBar>>('filtersBar')
 
 // Route → store → fetch: the URL is the only writer of the list query.
 watch(query, (next) => void tickets.setQuery(next), { immediate: true })
 
 // A deletion or a bulk change can leave the user past the last page.
-watch([status, total], () => {
+watch([status, total, () => items.value.length], () => {
   if (status.value === 'ready' && items.value.length === 0 && query.value.page > pageCount.value) {
     void updateQuery({ page: pageCount.value }, { replace: true })
   }
@@ -129,6 +135,7 @@ useKeyboardShortcuts({
           <h1 class="text-xl font-semibold tracking-tight text-slate-900">Tickets</h1>
           <p class="mt-0.5 text-sm text-slate-600">What needs a response, who is on it and what is about to slip.</p>
         </div>
+        <p v-if="updatedText" class="text-xs text-slate-600">{{ updatedText }}</p>
       </div>
 
       <OverviewStrip :overview="overview" :query="query" :now="now" />
@@ -142,7 +149,8 @@ useKeyboardShortcuts({
         id="ticket-queue"
         tabindex="-1"
         aria-labelledby="queue-heading"
-        class="scroll-mt-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        class="scroll-mt-20 rounded-lg border border-slate-200 bg-white"
+      >
         <h2 id="queue-heading" class="sr-only">Ticket queue</h2>
         <QueueViews :query="query" :attention-count="overview?.needsAttention ?? null" />
         <FiltersBar

@@ -28,14 +28,6 @@ const TONES = {
         <component :is="TONES[toast.tone].icon" class="mt-0.5 size-4 shrink-0" :class="TONES[toast.tone].className" aria-hidden="true" />
         <p class="flex-1">{{ toast.message }}</p>
         <button
-          v-if="toast.action"
-          type="button"
-          class="-my-1 min-h-8 shrink-0 rounded px-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
-          @click="store.runAction(toast)"
-        >
-          {{ toast.action.label }}
-        </button>
-        <button
           type="button"
           class="-m-1 grid size-8 shrink-0 place-items-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           aria-label="Dismiss notification"

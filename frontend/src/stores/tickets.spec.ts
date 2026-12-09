@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultQuery } from '@/lib/ticketQuery'
 import { deferred, json, makeSummary, page, problem, recorded } from '@/test/fixtures'
 import { useTicketsStore } from './tickets'
@@ -13,6 +13,17 @@ describe('tickets store', () => {
     fetchMock.mockReset()
     vi.stubGlobal('fetch', fetchMock)
   })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const listCalls = () =>
+    fetchMock.mock.calls.filter((call) => {
+      const { method, url } = recorded(call)
+      return method === 'GET' && (url === '/api/tickets' || url.startsWith('/api/tickets?'))
+    })
+  const overviewCalls = () => fetchMock.mock.calls.filter((call) => recorded(call).url === '/api/tickets/overview')
 
   it('loads the first page for the default query', async () => {
     const store = useTicketsStore()
@@ -108,6 +119,7 @@ describe('tickets store', () => {
           : json({ open: 0 }),
       ),
     )
+    vi.useFakeTimers()
     const applied = await store.bulkUpdate({ assignee: null })
 
     const bulkCall = fetchMock.mock.calls.map((call) => recorded(call)).find((call) => call.url === '/api/tickets/bulk')
@@ -120,7 +132,193 @@ describe('tickets store', () => {
       assignee: null,
     })
     expect(store.items.map((ticket) => ticket.version)).toEqual([4, 8])
-    expect(useToastStore().toasts.at(-1)).toMatchObject({ message: '2 tickets unassigned.', action: { label: 'Undo' } })
+    const toast = useToastStore().toasts.at(-1)
+    expect(toast).toMatchObject({ message: '2 tickets unassigned.', tone: 'success' })
+    expect(toast).not.toHaveProperty('action')
+  })
+
+  describe('refetch after a write', () => {
+    async function loadOpenTickets() {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(json(page([makeSummary(), makeSummary({ id: 1002 })])))
+      await store.setQuery({ ...createDefaultQuery(), status: ['Open'] })
+      vi.useFakeTimers()
+      fetchMock.mockClear()
+      return store
+    }
+
+    it('refetches the list and the overview after a bulk change, so rows leaving the filter go', async () => {
+      const store = await loadOpenTickets()
+      store.setPageSelected(true)
+      fetchMock.mockImplementation((url: string) => {
+        if (url === '/api/tickets/bulk') {
+          return Promise.resolve(
+            json({ updated: [makeSummary({ status: 'Closed', version: 2 }), makeSummary({ id: 1002, status: 'Closed', version: 2 })] }),
+          )
+        }
+        return Promise.resolve(url === '/api/tickets/overview' ? json({ open: 0 }) : json(page([], { total: 0 })))
+      })
+
+      await store.bulkUpdate({ status: 'Closed' })
+      expect(store.items.map((ticket) => ticket.status)).toEqual(['Closed', 'Closed'])
+      expect(listCalls()).toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(250)
+
+      expect(listCalls()).toHaveLength(1)
+      expect(recorded(listCalls()[0]!).url).toBe('/api/tickets?status=Open')
+      expect(overviewCalls()).toHaveLength(1)
+      expect(store.items).toEqual([])
+      expect(store.total).toBe(0)
+      expect(store.status).toBe('ready')
+    })
+
+    it('does not flash the loading state while refetching', async () => {
+      const store = await loadOpenTickets()
+      const response = deferred<Response>()
+      fetchMock.mockReturnValueOnce(response.promise).mockResolvedValue(json({ open: 1 }))
+
+      const settle = store.startWrite()
+      settle(true)
+      await vi.advanceTimersByTimeAsync(250)
+
+      expect(store.status).toBe('ready')
+      response.resolve(json(page([makeSummary()])))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(store.items.map((ticket) => ticket.id)).toEqual([1001])
+    })
+
+    it('waits for the last pending write and refetches once', async () => {
+      const store = await loadOpenTickets()
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url === '/api/tickets/overview' ? json({ open: 0 }) : json(page([makeSummary()]))),
+      )
+
+      const first = store.startWrite()
+      const second = store.startWrite()
+      first(true)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(listCalls()).toHaveLength(0)
+
+      second(true)
+      await vi.advanceTimersByTimeAsync(249)
+      expect(listCalls()).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(listCalls()).toHaveLength(1)
+      expect(overviewCalls()).toHaveLength(1)
+    })
+
+    it('does not refetch after a write that changed nothing', async () => {
+      const store = await loadOpenTickets()
+
+      store.startWrite()(false)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('keeps a refetch from being overwritten by an older response', async () => {
+      const store = await loadOpenTickets()
+      const older = deferred<Response>()
+      fetchMock.mockReturnValueOnce(older.promise).mockResolvedValueOnce(json(page([makeSummary({ id: 2002 })])))
+      fetchMock.mockResolvedValue(json({ open: 0 }))
+
+      const load = store.load({ quiet: true })
+      await store.load({ quiet: true })
+      older.resolve(json(page([makeSummary({ id: 1001 })])))
+      await load
+
+      expect(store.items.map((ticket) => ticket.id)).toEqual([2002])
+    })
+
+    it('refetches after a created ticket', async () => {
+      const store = await loadOpenTickets()
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return Promise.resolve(json({ ...makeSummary({ id: 1003 }), description: 'x', comments: [], history: [] }, 201))
+        return Promise.resolve(url === '/api/tickets/overview' ? json({ open: 3 }) : json(page([makeSummary({ id: 1003 })])))
+      })
+
+      const result = await store.create({ title: 'New one', description: 'x', customerName: 'Ana', priority: 'Low' })
+      await vi.advanceTimersByTimeAsync(250)
+
+      expect(result.ok).toBe(true)
+      expect(listCalls()).toHaveLength(1)
+      expect(store.items.map((ticket) => ticket.id)).toEqual([1003])
+    })
+  })
+
+  describe('periodic refresh', () => {
+    async function ready() {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(json(page([makeSummary()])))
+      await store.setQuery(createDefaultQuery())
+      fetchMock.mockReset()
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url === '/api/tickets/overview' ? json({ open: 0 }) : json(page([makeSummary()]))),
+      )
+      return store
+    }
+
+    function setVisibility(value: DocumentVisibilityState): void {
+      Object.defineProperty(document, 'visibilityState', { value, configurable: true })
+    }
+
+    afterEach(() => setVisibility('visible'))
+
+    it('refetches the list and the overview when idle', async () => {
+      const store = await ready()
+
+      await store.refreshIfIdle()
+
+      expect(listCalls()).toHaveLength(1)
+      expect(overviewCalls()).toHaveLength(1)
+      expect(store.refreshedAt).not.toBeNull()
+    })
+
+    it('pauses in a hidden tab', async () => {
+      const store = await ready()
+      setVisibility('hidden')
+
+      await store.refreshIfIdle()
+
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('pauses while a write is in flight', async () => {
+      const store = await ready()
+      const settle = store.startWrite()
+
+      await store.refreshIfIdle()
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      settle(false)
+      await store.refreshIfIdle()
+      expect(listCalls()).toHaveLength(1)
+    })
+
+    it('pauses while a dialog or a dirty form holds it', async () => {
+      const store = await ready()
+      const release = store.holdRefresh()
+
+      await store.refreshIfIdle()
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      release()
+      release()
+      await store.refreshIfIdle()
+      expect(listCalls()).toHaveLength(1)
+    })
+
+    it('keeps the rows and stays quiet when a refresh fails', async () => {
+      const store = await ready()
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValue(problem(500, { title: 'Server error', code: 'INTERNAL_ERROR' }))
+
+      await store.refreshIfIdle()
+
+      expect(store.status).toBe('ready')
+      expect(store.items).toHaveLength(1)
+    })
   })
 
   it('names the conflicting tickets and refetches when a bulk change is rejected', async () => {
@@ -138,72 +336,12 @@ describe('tickets store', () => {
             : json(page([makeSummary({ version: 2 })])),
       ),
     )
+    vi.useFakeTimers()
     const applied = await store.bulkUpdate({ status: 'Closed' })
-    await vi.waitFor(() => expect(store.items[0]?.version).toBe(2))
+    await vi.advanceTimersByTimeAsync(250)
 
     expect(applied).toBe(false)
+    expect(store.items[0]?.version).toBe(2)
     expect(useToastStore().toasts.at(-1)?.message).toContain('#1002 changed since the list loaded')
-  })
-
-  describe('bulk undo', () => {
-    async function closeTwoTickets() {
-      const store = useTicketsStore()
-      fetchMock.mockResolvedValueOnce(
-        json(page([makeSummary({ status: 'Open', version: 3 }), makeSummary({ id: 1002, status: 'InProgress', version: 7 })])),
-      )
-      await store.setQuery(createDefaultQuery())
-      store.setPageSelected(true)
-      fetchMock.mockImplementation((url: string) =>
-        Promise.resolve(
-          url === '/api/tickets/bulk'
-            ? json({ updated: [makeSummary({ status: 'Closed', version: 4 }), makeSummary({ id: 1002, status: 'Closed', version: 8 })] })
-            : json({ open: 0 }),
-        ),
-      )
-      await store.bulkUpdate({ status: 'Closed' })
-      fetchMock.mockReset()
-      return { store, toasts: useToastStore() }
-    }
-
-    it('restores each ticket to its own previous value using the versions the change returned', async () => {
-      const { store, toasts } = await closeTwoTickets()
-      fetchMock.mockImplementation((url: string, init: RequestInit) => {
-        if (url !== '/api/tickets/bulk') return Promise.resolve(json({ open: 0 }))
-        const body = JSON.parse(String(init.body)) as { items: { id: number; version: number }[]; status: 'Open' }
-        return Promise.resolve(
-          json({ updated: body.items.map(({ id, version }) => makeSummary({ id, status: body.status, version: version + 1 })) }),
-        )
-      })
-
-      toasts.runAction(toasts.toasts.at(-1)!)
-      await vi.waitFor(() => expect(toasts.toasts.at(-1)?.message).toBe('Bulk change undone.'))
-
-      const bulkBodies = fetchMock.mock.calls.map((call) => recorded(call)).filter((call) => call.url === '/api/tickets/bulk')
-      expect(bulkBodies.map((call) => call.body)).toEqual([
-        { items: [{ id: 1001, version: 4 }], status: 'Open' },
-        { items: [{ id: 1002, version: 8 }], status: 'InProgress' },
-      ])
-      expect(store.items.map((ticket) => ticket.status)).toEqual(['Open', 'InProgress'])
-    })
-
-    it('keeps the current values and says so when a ticket changed before the undo', async () => {
-      const { toasts } = await closeTwoTickets()
-      fetchMock.mockImplementation((url: string) =>
-        Promise.resolve(
-          url === '/api/tickets/bulk'
-            ? problem(409, { code: 'TICKET_VERSION_CONFLICT', title: 'Conflict', conflicts: [1001] })
-            : url === '/api/tickets/overview'
-              ? json({ open: 0 })
-              : json(page([makeSummary({ status: 'Resolved', version: 9 })])),
-        ),
-      )
-
-      toasts.runAction(toasts.toasts.at(-1)!)
-      await vi.waitFor(() => expect(toasts.toasts.at(-1)?.tone).toBe('error'))
-
-      expect(toasts.toasts.at(-1)?.message).toBe(
-        'Could not undo: #1001 changed since the list loaded. Their current values were kept.',
-      )
-    })
   })
 })

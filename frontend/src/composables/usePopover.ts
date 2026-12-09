@@ -31,7 +31,8 @@ export function usePopover(root: Ref<HTMLElement | null>, trigger: () => HTMLEle
     if (isOpen) {
       document.addEventListener('pointerdown', onPointerDown)
       await nextTick()
-      onOpen?.()
+      // The panel may have been closed again while the tick was pending.
+      if (open.value) onOpen?.()
     } else {
       document.removeEventListener('pointerdown', onPointerDown)
     }

@@ -25,6 +25,10 @@
     outline-offset: 0;
   }
 
+  .form-control:disabled {
+    @apply cursor-not-allowed bg-slate-50 text-slate-500;
+  }
+
   .form-control[aria-invalid='true'] {
     @apply border-red-600;
   }
