@@ -16,6 +16,7 @@ import { useAsyncTask } from '@/composables/useAsyncTask'
 import { useNow } from '@/composables/useNow'
 import { useRefreshHold } from '@/composables/useRefreshHold'
 import { useTicketRouting } from '@/composables/useTicketRouting'
+import { describeChange } from '@/lib/conflict'
 import { formatDateTime, formatRelativeTime, slaStateAt } from '@/lib/format'
 import { CATEGORY_LABELS, ticketNumber } from '@/lib/ticketMeta'
 import { useSessionStore } from '@/stores/session'
@@ -162,15 +163,52 @@ async function onEditSaved(): Promise<void> {
 
 const saveNotice = ref<'idle' | 'saving' | 'saved'>('idle')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
+let unmounted = false
 
 async function onChange(changes: TicketChanges): Promise<void> {
   clearTimeout(noticeTimer)
   saveNotice.value = 'saving'
   const result = await detail.save(changes, { optimistic: true })
+  // The save can settle after the drawer closed; a timer started now would outlive it.
+  if (unmounted) return
   saveNotice.value = result.ok ? 'saved' : 'idle'
   if (result.ok) noticeTimer = setTimeout(() => (saveNotice.value = 'idle'), 2000)
 }
-onBeforeUnmount(() => clearTimeout(noticeTimer))
+onBeforeUnmount(() => {
+  unmounted = true
+  clearTimeout(noticeTimer)
+})
+
+// --- A conflict is announced where the user is looking: scrolled into view, with focus on Reload.
+
+const conflictAlert = useTemplateRef<InstanceType<typeof AlertBox>>('conflictAlert')
+const reloadButton = useTemplateRef<InstanceType<typeof BaseButton>>('reloadButton')
+const changesAlert = useTemplateRef<InstanceType<typeof AlertBox>>('changesAlert')
+
+watch(conflict, async (conflicted) => {
+  if (!conflicted) return
+  await nextTick()
+  // The alert sits at the top of the scroller, which may be scrolled far below it.
+  ;(conflictAlert.value?.$el as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' })
+  ;(reloadButton.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
+})
+
+// After Reload the Reload button is gone, so focus moves to what replaced it.
+watch(
+  () => detail.notice,
+  async (notice) => {
+    if (!notice) return
+    await nextTick()
+    ;(changesAlert.value?.$el as HTMLElement | undefined)?.focus()
+  },
+)
+
+async function settleNotice(retry: TicketChanges | null): Promise<void> {
+  detail.dismissNotice()
+  await nextTick()
+  ;(editButton.value?.$el as HTMLElement | undefined)?.focus()
+  if (retry) void onChange(retry)
+}
 
 async function confirmDelete(): Promise<void> {
   deleting.value = true
@@ -286,14 +324,23 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
       </StateMessage>
 
       <div v-else-if="ticket" class="space-y-6 px-5 pt-4 pb-6">
-        <AlertBox v-if="conflict" tone="warning">
+        <AlertBox v-if="conflict" ref="conflictAlert" tone="warning">
           This ticket changed since you opened it. Your last change was not saved.
           <template v-if="editing">What you typed in the form is kept.</template>
           <template #action>
-            <BaseButton size="sm" @click="detail.reload()">
+            <BaseButton ref="reloadButton" size="sm" @click="detail.reload()">
               <RefreshCw class="size-4" aria-hidden="true" />
               Reload
             </BaseButton>
+          </template>
+        </AlertBox>
+        <AlertBox v-else-if="detail.notice" ref="changesAlert" tone="info" role="status" tabindex="-1" class="focus-visible:outline-offset-0">
+          {{ detail.notice.text }}
+          <template #action>
+            <BaseButton v-if="detail.notice.retry" size="sm" @click="settleNotice(detail.notice.retry)">
+              {{ describeChange(detail.notice.retry) }} again
+            </BaseButton>
+            <BaseButton size="sm" variant="ghost" @click="settleNotice(null)">Dismiss</BaseButton>
           </template>
         </AlertBox>
 

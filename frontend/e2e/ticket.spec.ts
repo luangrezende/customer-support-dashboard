@@ -213,10 +213,19 @@ test.describe('ticket detail', () => {
     const banner = conflictBanner(page)
     await expect(banner).toBeVisible()
     await expect(banner).toContainText('This ticket changed since you opened it')
+    await expect(banner.getByRole('button', { name: 'Reload' })).toBeFocused()
+    await expect(banner).toBeInViewport()
     await banner.getByRole('button', { name: 'Reload' }).click()
     await expect(banner).toHaveCount(0)
     await expect(drawer.getByLabel('Priority')).toHaveValue('Low')
     await expect(drawer.getByLabel('Category')).toHaveValue('Billing')
+
+    const changes = drawer.getByRole('status').filter({ hasText: /changed Category to Billing\./ })
+    await expect(changes).toBeVisible()
+    await changes.getByRole('button', { name: 'Set Priority to High again' }).click()
+    await expect(drawer.getByLabel('Priority')).toHaveValue('High')
+    await expect(changes).toHaveCount(0)
+    expect((await tickets.get(ticket.id)).priority).toBe('High')
   })
 
   test('deletes a ticket after confirmation', async ({ page, tickets }) => {

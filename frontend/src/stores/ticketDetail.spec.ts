@@ -277,6 +277,76 @@ describe('ticket detail store', () => {
       expect(useTicketsStore().items[0]).toMatchObject({ status: 'Resolved', version: 5 })
     })
 
+    describe('what changed meanwhile', () => {
+      const byAna = {
+        id: 9,
+        ticketId: 1001,
+        at: '2026-03-10T10:00:00Z',
+        actor: 'Ana Souza',
+        kind: 'updated' as const,
+        field: 'status',
+        from: 'Open',
+        to: 'Resolved',
+      }
+
+      it('tells what the teammate changed and offers the rejected inline change again', async () => {
+        const { detail } = await conflicted()
+        fetchMock.mockResolvedValueOnce(json(makeDetail({ status: 'Resolved', priority: 'Low', version: 5, history: [byAna] })))
+
+        await detail.reload()
+
+        expect(detail.notice).toEqual({
+          text: 'Ana Souza changed Status to Resolved and Priority to Low.',
+          retry: { status: 'InProgress' },
+        })
+      })
+
+      it('offers nothing to apply again when the new version already has the value', async () => {
+        const { detail } = await conflicted()
+        fetchMock.mockResolvedValueOnce(json(makeDetail({ status: 'InProgress', version: 5, history: [byAna] })))
+
+        await detail.reload()
+
+        expect(detail.notice).toMatchObject({ text: 'Ana Souza changed Status to In progress.', retry: null })
+      })
+
+      it('does not offer to apply an edit-form save again, because the form keeps its text', async () => {
+        const detail = useTicketDetailStore()
+        fetchMock.mockResolvedValueOnce(problem(409, { title: 'Conflict', code: 'TICKET_VERSION_CONFLICT' }))
+        await detail.save({ description: 'Mine' }, { optimistic: false })
+        fetchMock.mockResolvedValueOnce(json(makeDetail({ title: 'Renamed', version: 5, history: [byAna] })))
+
+        await detail.reload()
+
+        expect(detail.notice).toMatchObject({ retry: null })
+      })
+
+      async function reloaded() {
+        const { detail } = await conflicted()
+        fetchMock.mockResolvedValueOnce(json(makeDetail({ status: 'Resolved', version: 5, history: [byAna] })))
+        await detail.reload()
+        expect(detail.notice).not.toBeNull()
+        return detail
+      }
+
+      it('clears the notice when the user dismisses it', async () => {
+        const detail = await reloaded()
+
+        detail.dismissNotice()
+
+        expect(detail.notice).toBeNull()
+      })
+
+      it('clears the notice when the next save succeeds', async () => {
+        const detail = await reloaded()
+        fetchMock.mockResolvedValueOnce(json(makeDetail({ status: 'InProgress', version: 6 })))
+
+        await detail.save({ status: 'InProgress' }, { optimistic: true })
+
+        expect(detail.notice).toBeNull()
+      })
+    })
+
     it('allows editing again after the reload, with the reloaded version', async () => {
       const { detail } = await conflicted()
       fetchMock.mockResolvedValueOnce(json(makeDetail({ status: 'Resolved', version: 5 })))
