@@ -47,4 +47,10 @@ if (app.Environment.IsDevelopment())
 app.MapHealthChecks("/health");
 app.MapControllers();
 
+// A deployment that ships the built UI in wwwroot serves it from the same origin; in development Vite serves it.
+if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
+{
+    app.UseSpaHosting();
+}
+
 await app.RunAsync();

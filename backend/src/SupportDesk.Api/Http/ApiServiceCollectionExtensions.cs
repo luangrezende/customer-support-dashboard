@@ -30,9 +30,17 @@ internal static class ApiServiceCollectionExtensions
 
         // Behind a reverse proxy the client address and scheme come from X-Forwarded-*; only the proxies listed
         // under ForwardedHeaders:KnownProxies (plus loopback) are trusted, so a client cannot spoof its address.
+        // Platforms whose edge proxy has no fixed address (and is the only way in) set TrustAllProxies instead.
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            if (configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
+            {
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+                return;
+            }
+
             foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
             {
                 options.KnownProxies.Add(IPAddress.Parse(proxy));

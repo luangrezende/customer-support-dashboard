@@ -1,0 +1,30 @@
+# Demo image: the API serves the built UI, so a single container runs the whole app.
+FROM node:24-slim AS web
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
+WORKDIR /src
+COPY backend/ backend/
+RUN dotnet publish backend/src/SupportDesk.Api -c Release -o /out --nologo
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=api /out ./
+COPY --from=web /src/frontend/dist ./wwwroot
+RUN mkdir -p /data && chown "$APP_UID" /data
+USER $APP_UID
+
+# Seeded on first start; the database lives in the container, so a redeploy starts from the sample data again.
+# The platform's edge proxy terminates TLS and is the only way in, hence TrustAllProxies.
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    ConnectionStrings__SupportDesk="Data Source=/data/supportdesk.db" \
+    Seeding__Enabled=true \
+    Assist__Mode=Rules \
+    ForwardedHeaders__TrustAllProxies=true
+
+EXPOSE 8080
+CMD ["sh", "-c", "exec dotnet SupportDesk.Api.dll --urls http://0.0.0.0:${PORT:-8080}"]
