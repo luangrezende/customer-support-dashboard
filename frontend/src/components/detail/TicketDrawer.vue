@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, CircleAlert, Clock, Pencil, RefreshCw, SearchX, Sparkles, Trash2, X } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { assistApi } from '@/api/assist'
 import { loadFailureHint } from '@/api/http'
@@ -24,8 +24,11 @@ import { useTicketDetailStore } from '@/stores/ticketDetail'
 import type { SlaState, TicketChanges } from '@/types/ticket'
 import ActivityTimeline from './ActivityTimeline.vue'
 import CommentComposer from './CommentComposer.vue'
-import TicketEditForm from './TicketEditForm.vue'
 import TicketFacts from './TicketFacts.vue'
+
+// The form is only needed once someone edits, so it stays out of the first load.
+type EditFormModule = typeof import('./TicketEditForm.vue')
+const TicketEditForm = defineAsyncComponent<EditFormModule['default']>(() => import('./TicketEditForm.vue'))
 
 const props = defineProps<{ id: number }>()
 

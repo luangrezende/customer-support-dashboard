@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { CircleAlert, CircleCheck, Inbox, SearchX } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import AppHeader from '@/components/app/AppHeader.vue'
 import BulkBar from '@/components/tickets/BulkBar.vue'
 import FiltersBar from '@/components/tickets/FiltersBar.vue'
-import NewTicketDialog from '@/components/tickets/NewTicketDialog.vue'
 import OverviewStrip from '@/components/tickets/OverviewStrip.vue'
 import PaginationBar from '@/components/tickets/PaginationBar.vue'
 import QueueViews from '@/components/tickets/QueueViews.vue'
@@ -78,7 +77,11 @@ function onTeamToggle(event: Event): void {
   }
 }
 
+// Loaded the first time it is needed: most visits never create a ticket.
+const NewTicketDialog = defineAsyncComponent(() => import('@/components/tickets/NewTicketDialog.vue'))
 const newTicketOpen = ref(false)
+const newTicketRequested = ref(false)
+watch(newTicketOpen, (open) => open && (newTicketRequested.value = true))
 useAutoRefresh()
 const updatedText = computed(() =>
   refreshedAt.value === null ? null : `Updated ${formatRelativeTime(new Date(refreshedAt.value).toISOString(), now.value)}`,
@@ -394,6 +397,7 @@ useKeyboardShortcuts({
 
     <RouterView />
     <NewTicketDialog
+      v-if="newTicketRequested"
       :open="newTicketOpen"
       :team="session.team"
       @close="newTicketOpen = false"
