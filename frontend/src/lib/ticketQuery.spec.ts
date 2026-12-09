@@ -3,6 +3,7 @@ import {
   createDefaultQuery,
   hasActiveFilters,
   nextSort,
+  utcDay,
   parseTicketQuery,
   queryKey,
   serializeTicketQuery,
@@ -57,6 +58,12 @@ describe('parseTicketQuery', () => {
     expect(parseTicketQuery({ pageSize: '500' }).pageSize).toBe(100)
   })
 
+  it('accepts calendar days for the date filters and ignores anything else', () => {
+    const query = parseTicketQuery({ createdFrom: '2026-12-08', resolvedTo: '2026-13-45', createdTo: 'yesterday' })
+
+    expect(query).toMatchObject({ createdFrom: '2026-12-08', createdTo: null, resolvedFrom: null, resolvedTo: null })
+  })
+
   it('treats a blank assignee as anyone', () => {
     expect(parseTicketQuery({ assignee: '  ' }).assignee).toBeNull()
   })
@@ -73,6 +80,7 @@ describe('serializeTicketQuery', () => {
       status: ['Resolved' as const],
       assignee: 'unassigned',
       q: 'login',
+      createdFrom: '2026-12-01',
       sort: 'priority' as const,
       page: 2,
     }
@@ -98,9 +106,19 @@ describe('queryKey and hasActiveFilters', () => {
     expect(queryKey(a)).toBe(queryKey(b))
   })
 
+  it('counts a date range as an active filter', () => {
+    expect(hasActiveFilters({ ...createDefaultQuery(), resolvedFrom: '2026-12-08' })).toBe(true)
+  })
+
   it('ignores sorting and paging when deciding whether filters are active', () => {
     expect(hasActiveFilters({ ...createDefaultQuery(), sort: 'dueAt', page: 4 })).toBe(false)
     expect(hasActiveFilters({ ...createDefaultQuery(), assignee: 'unassigned' })).toBe(true)
+  })
+})
+
+describe('utcDay', () => {
+  it('uses the UTC calendar day', () => {
+    expect(utcDay(Date.parse('2026-12-08T23:30:00-03:00'))).toBe('2026-12-09')
   })
 })
 

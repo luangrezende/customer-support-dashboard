@@ -15,26 +15,31 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode
   readonly fieldErrors: Record<string, string[]>
   readonly traceId: string | undefined
+  readonly conflictIds: number[]
 
   constructor(
     status: number,
     code: ApiErrorCode,
     message: string,
-    fieldErrors: Record<string, string[]> = {},
-    traceId?: string,
+    details: Pick<ProblemDetails, 'errors' | 'traceId' | 'conflicts'> = {},
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
-    this.fieldErrors = fieldErrors
-    this.traceId = traceId
+    this.fieldErrors = details.errors ?? {}
+    this.traceId = details.traceId
+    this.conflictIds = details.conflicts ?? []
+  }
+
+  get isConflict(): boolean {
+    return this.code === 'TICKET_VERSION_CONFLICT'
   }
 
   static fromProblem(status: number, problem: ProblemDetails): ApiError {
     const code = problem.code && SERVER_CODES.includes(problem.code) ? problem.code : codeForStatus(status)
     const message = problem.detail ?? problem.title ?? `Request failed with status ${status}`
-    return new ApiError(status, code, message, problem.errors ?? {}, problem.traceId)
+    return new ApiError(status, code, message, problem)
   }
 }
 

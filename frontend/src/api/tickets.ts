@@ -18,7 +18,7 @@ export const ticketsApi = {
   list: (query: TicketQuery, signal?: AbortSignal) =>
     request<PagedResult<TicketSummary>>('/tickets', { query: toSearchParams(query), signal }),
 
-  overview: () => request<TicketOverview>('/tickets/overview'),
+  overview: (signal?: AbortSignal) => request<TicketOverview>('/tickets/overview', { signal }),
 
   get: (id: number, signal?: AbortSignal) => request<TicketDetail>(`/tickets/${id}`, { signal }),
 
@@ -27,7 +27,8 @@ export const ticketsApi = {
   update: (id: number, body: UpdateTicketRequest) =>
     request<TicketDetail>(`/tickets/${id}`, { method: 'PATCH', body }),
 
-  remove: (id: number) => request<void>(`/tickets/${id}`, { method: 'DELETE' }),
+  remove: (id: number, version: number) =>
+    request<void>(`/tickets/${id}`, { method: 'DELETE', query: new URLSearchParams({ version: String(version) }) }),
 
   bulkUpdate: (body: BulkUpdateRequest) =>
     request<BulkUpdateResult>('/tickets/bulk', { method: 'POST', body }),

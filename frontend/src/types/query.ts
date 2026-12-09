@@ -12,6 +12,11 @@ export interface TicketQuery {
   assignee: string | null
   sla: SlaState[]
   q: string
+  /** Inclusive UTC calendar days, YYYY-MM-DD. */
+  createdFrom: string | null
+  createdTo: string | null
+  resolvedFrom: string | null
+  resolvedTo: string | null
   sort: SortField
   dir: SortDirection
   page: number

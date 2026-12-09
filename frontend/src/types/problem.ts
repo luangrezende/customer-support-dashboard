@@ -15,4 +15,8 @@ export interface ProblemDetails {
   code?: ServerErrorCode
   errors?: Record<string, string[]>
   traceId?: string
+  /** On a single-ticket conflict: the version the server holds now. */
+  currentVersion?: number
+  /** On a bulk conflict: the tickets whose versions were stale. */
+  conflicts?: number[]
 }

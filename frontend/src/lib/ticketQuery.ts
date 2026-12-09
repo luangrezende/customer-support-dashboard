@@ -17,6 +17,13 @@ export const PAGE_SIZES: readonly number[] = [10, 25, 50, 100]
 export const UNASSIGNED = 'unassigned'
 
 const MAX_PAGE_SIZE = 100
+export const DATE_KEYS = ['createdFrom', 'createdTo', 'resolvedFrom', 'resolvedTo'] as const
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** The API counts "today" from 00:00 UTC, so day filters use the UTC calendar too. */
+export function utcDay(at: number): string {
+  return new Date(at).toISOString().slice(0, 10)
+}
 
 export const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
   status: [],
@@ -25,6 +32,10 @@ export const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
   assignee: null,
   sla: [],
   q: '',
+  createdFrom: null,
+  createdTo: null,
+  resolvedFrom: null,
+  resolvedTo: null,
   sort: 'createdAt',
   dir: 'desc',
   page: 1,
@@ -51,6 +62,10 @@ export function parseTicketQuery(raw: LocationQuery): TicketQuery {
     sla: pickAll(raw.sla, SLA_STATES),
     assignee: assignee ? assignee : null,
     q: first(raw.q)?.trim() ?? '',
+    createdFrom: toDay(first(raw.createdFrom)),
+    createdTo: toDay(first(raw.createdTo)),
+    resolvedFrom: toDay(first(raw.resolvedFrom)),
+    resolvedTo: toDay(first(raw.resolvedTo)),
     sort: pickOne(first(raw.sort), SORT_FIELDS) ?? DEFAULT_QUERY.sort,
     dir: pickOne<SortDirection>(first(raw.dir), ['asc', 'desc']) ?? DEFAULT_QUERY.dir,
     page: page !== null && page >= 1 ? page : DEFAULT_QUERY.page,
@@ -67,6 +82,10 @@ export function serializeTicketQuery(query: TicketQuery): LocationQueryRaw {
   if (query.sla.length) out.sla = [...query.sla]
   if (query.assignee) out.assignee = query.assignee
   if (query.q) out.q = query.q
+  for (const key of DATE_KEYS) {
+    const day = query[key]
+    if (day) out[key] = day
+  }
   if (query.sort !== DEFAULT_QUERY.sort) out.sort = query.sort
   if (query.dir !== DEFAULT_QUERY.dir) out.dir = query.dir
   if (query.page !== DEFAULT_QUERY.page) out.page = String(query.page)
@@ -96,7 +115,8 @@ export function hasActiveFilters(query: TicketQuery): boolean {
     query.category.length > 0 ||
     query.sla.length > 0 ||
     query.assignee !== null ||
-    query.q !== ''
+    query.q !== '' ||
+    DATE_KEYS.some((key) => query[key] !== null)
   )
 }
 
@@ -117,6 +137,11 @@ function pickAll<T extends string>(value: LocationQuery[string] | undefined, all
 
 function pickOne<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
   return allowed.find((item) => item === value)
+}
+
+function toDay(value: string | undefined): string | null {
+  if (!value || !DAY.test(value)) return null
+  return Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? null : value
 }
 
 function toInt(value: string | undefined): number | null {

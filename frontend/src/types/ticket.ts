@@ -58,6 +58,21 @@ export interface PagedResult<T> {
   pageSize: number
 }
 
+export interface WorkloadRow {
+  /** A team member, or the unassigned bucket. */
+  assignee: string | null
+  open: number
+  atRisk: number
+  breached: number
+}
+
+export interface TrendPoint {
+  /** UTC calendar day, YYYY-MM-DD. */
+  date: string
+  created: number
+  resolved: number
+}
+
 export interface TicketOverview {
   open: number
   inProgress: number
@@ -66,7 +81,10 @@ export interface TicketOverview {
   unassigned: number
   atRisk: number
   breached: number
+  needsAttention: number
   byPriority: { low: number; medium: number; high: number }
+  workload: WorkloadRow[]
+  trend: TrendPoint[]
 }
 
 export interface CreateTicketRequest {
@@ -79,7 +97,7 @@ export interface CreateTicketRequest {
   assignee?: string
 }
 
-/** Omitted fields stay unchanged; an empty `assignee` unassigns the ticket. */
+/** Only changed fields are sent; `assignee: null` unassigns the ticket. */
 export interface UpdateTicketRequest {
   version: number
   title?: string
@@ -89,20 +107,26 @@ export interface UpdateTicketRequest {
   status?: TicketStatus
   priority?: TicketPriority
   category?: TicketCategory
-  assignee?: string
+  assignee?: string | null
 }
 
 export type TicketChanges = Omit<UpdateTicketRequest, 'version'>
 
+export interface VersionedId {
+  id: number
+  version: number
+}
+
+/** All or nothing: one stale version rejects the whole batch with 409. */
 export interface BulkUpdateRequest {
-  ids: number[]
+  items: VersionedId[]
   status?: TicketStatus
   priority?: TicketPriority
-  assignee?: string
+  assignee?: string | null
 }
 
 export interface BulkUpdateResult {
-  updated: number
+  updated: TicketSummary[]
 }
 
 export interface CreateCommentRequest {

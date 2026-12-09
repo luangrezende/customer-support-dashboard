@@ -60,11 +60,23 @@ describe('request', () => {
 
     await expect(request('/team')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' })
   })
+
+  it('keeps the conflicting ids of a rejected bulk update', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(problem(409, { code: 'TICKET_VERSION_CONFLICT', title: 'Conflict', conflicts: [1002, 1007] })),
+    )
+
+    await expect(request('/tickets/bulk', { method: 'POST', body: {} })).rejects.toMatchObject({
+      isConflict: true,
+      conflictIds: [1002, 1007],
+    })
+  })
 })
 
 describe('userMessage', () => {
   it('hides server internals behind a reference id', () => {
-    const error = new ApiError(500, 'INTERNAL_ERROR', 'NullReferenceException at ...', {}, '00-abc')
+    const error = new ApiError(500, 'INTERNAL_ERROR', 'NullReferenceException at ...', { traceId: '00-abc' })
 
     expect(userMessage(error)).toBe('Something went wrong on our side. Reference: 00-abc.')
   })
