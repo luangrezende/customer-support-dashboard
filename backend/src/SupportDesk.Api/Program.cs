@@ -13,7 +13,10 @@ builder.Services
 
 var app = builder.Build();
 
-await app.Services.InitializeDatabaseAsync(reset: args.Contains("--reset-db"));
+var resetRequested = args.Contains("--reset-db") || app.Configuration.GetValue<bool>("Seeding:ResetOnStart");
+StartupGuards.EnsureResetAllowed(app.Environment.IsDevelopment(), resetRequested);
+
+await app.Services.InitializeDatabaseAsync(reset: resetRequested);
 
 app.UseExceptionHandler();
 app.UseCors(ApiServiceCollectionExtensions.CorsPolicy);
