@@ -25,7 +25,7 @@ export function utcDay(at: number): string {
   return new Date(at).toISOString().slice(0, 10)
 }
 
-export const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
+const DEFAULT_QUERY: Readonly<TicketQuery> = Object.freeze({
   status: [],
   priority: [],
   category: [],

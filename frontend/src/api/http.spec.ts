@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, problem, recorded } from '@/test/fixtures'
-import { ApiError, loadFailureHint, request, setActorResolver, userMessage } from './http'
+import { ApiError, DEFAULT_TIMEOUT_MS, isAbortError, loadFailureHint, request, setActorResolver, userMessage } from './http'
 
 describe('request', () => {
   afterEach(() => setActorResolver(() => 'Support Manager'))
@@ -59,6 +59,47 @@ describe('request', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(request('/team')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' })
+  })
+
+  it('reports a timeout as a network error with a clear message', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('t', 'TimeoutError')))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => Promise.reject(init.signal?.reason)),
+    )
+
+    await expect(request('/tickets')).rejects.toMatchObject({
+      status: 0,
+      code: 'NETWORK_ERROR',
+      message: 'The server took too long to answer.',
+    })
+    expect(timeoutSpy).toHaveBeenCalledWith(DEFAULT_TIMEOUT_MS)
+    timeoutSpy.mockRestore()
+  })
+
+  it('uses a custom timeout when asked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({})))
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
+
+    await request('/x', { method: 'POST', timeoutMs: 30_000 })
+
+    expect(timeoutSpy).toHaveBeenCalledWith(30_000)
+    timeoutSpy.mockRestore()
+  })
+
+  it('still rethrows an abort by the caller as an abort', async () => {
+    const controller = new AbortController()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        controller.abort()
+        return Promise.reject(init.signal?.reason)
+      }),
+    )
+
+    const error = await request('/tickets', { signal: controller.signal }).catch((caught: unknown) => caught)
+
+    expect(isAbortError(error)).toBe(true)
   })
 
   it('keeps the conflicting ids of a rejected bulk update', async () => {

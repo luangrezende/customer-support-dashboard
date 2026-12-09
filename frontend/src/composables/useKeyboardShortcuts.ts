@@ -9,7 +9,7 @@ export type ShortcutMap = Partial<Record<string, (event: KeyboardEvent) => void>
 export function useKeyboardShortcuts(shortcuts: ShortcutMap): void {
   function onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
-    const handler = shortcuts[event.key]
+    const handler = shortcuts[event.key] ?? (event.key.length === 1 ? shortcuts[event.key.toLowerCase()] : undefined)
     if (!handler) return
     const target = event.target instanceof Element ? event.target : null
     if (target && isEditable(target)) return
