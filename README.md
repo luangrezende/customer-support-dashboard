@@ -186,6 +186,8 @@ npm run e2e                                          # Playwright, starts its ow
 npm run build                                        # production build
 ```
 
+The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`.
+
 Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`:
 
 | Setting | Default | Purpose |
