@@ -10,6 +10,7 @@ npm run dev        # http://localhost:5173, proxies /api to http://localhost:508
 npm run test       # Vitest
 npm run typecheck  # vue-tsc
 npm run build      # type check + production build
+npm run e2e        # Playwright against a throwaway API + dev server; E2E_BASE_URL=https://host runs it against a deployed instance instead
 ```
 
 ## Structure
@@ -46,12 +47,17 @@ npm run build      # type check + production build
   earlier opening is dropped.
 - **Conflicts are surfaced, never retried.** A 409 rolls the change back and shows "This ticket
   changed since you opened it" with a Reload action; editing stays off until the fresh copy has
-  loaded, and text typed in the edit form is kept. Bulk changes are all or nothing; a 409 names
-  the tickets that changed. Bulk changes have no undo: it could not restore SLA deadlines or
-  resolution times.
+  loaded, and text typed in the edit form is kept. The alert scrolls into view and takes focus;
+  after Reload a notice names what the teammate changed and offers a rejected inline change again.
+  Bulk changes are all or nothing; a 409 names the tickets that changed. The success toast offers
+  Undo: tickets are grouped by their previous value and restored with one bulk request per group,
+  using the versions the change returned, so a ticket touched since answers 409 and is left alone.
+  Undo restores the field, not an SLA deadline the API already shortened or an original
+  resolution time.
 - **Fresh data.** The list and the overview refetch every 60 s while the tab is visible, and at
   once when it becomes visible again. The refresh pauses during a write, while a dialog is open
-  and while a form has unsaved input. "Updated … ago" in the header shows how old the numbers are.
+  and while a form has unsaved input. "Updated … ago" in the header shows how old the numbers are,
+  and the keyboard icon beside it pauses the refresh (resuming refreshes at once).
 - **Hardened URLs.** Page numbers are safe integers clamped to 1-10000, page sizes are 10/25/50/100,
   dates must be real calendar days (a range that runs backwards is dropped) and unknown values
   fall back to the defaults.
@@ -64,4 +70,7 @@ npm run build      # type check + production build
 ## Keyboard
 
 `/` focuses search, `N` opens a new ticket, `Esc` closes dialogs and the drawer (or clears the
-selection), `Ctrl+Enter` posts a comment.
+selection), `Ctrl+Enter` posts a comment. The single-key shortcuts (`/`, `N`) can be turned off from
+the keyboard icon in the header (remembered in the browser); `Esc` keeps working.
+
+Toasts pause while hovered or focused, and error toasts stay until dismissed.

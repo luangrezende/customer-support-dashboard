@@ -23,7 +23,7 @@ const {
     class="inline-grid shrink-0 place-items-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent aria-expanded:bg-sunken aria-expanded:text-ink"
     :class="[
       size === 'sm' ? 'size-control-sm' : 'size-control',
-      variant === 'secondary' && 'border border-line-strong bg-surface',
+      variant === 'secondary' && 'border border-control-line bg-surface',
     ]"
   >
     <slot />

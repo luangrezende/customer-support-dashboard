@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { CircleAlert, CircleCheck, Inbox, SearchX } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import AppHeader from '@/components/app/AppHeader.vue'
 import BulkBar from '@/components/tickets/BulkBar.vue'
 import FiltersBar from '@/components/tickets/FiltersBar.vue'
-import NewTicketDialog from '@/components/tickets/NewTicketDialog.vue'
 import OverviewStrip from '@/components/tickets/OverviewStrip.vue'
 import PaginationBar from '@/components/tickets/PaginationBar.vue'
 import QueueViews from '@/components/tickets/QueueViews.vue'
@@ -29,6 +28,7 @@ import { formatRelativeTime } from '@/lib/format'
 import { ticketNumber } from '@/lib/ticketMeta'
 import { nextSort } from '@/lib/ticketQuery'
 import { loadFailureHint } from '@/api/http'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useSessionStore } from '@/stores/session'
 import { useTicketsStore } from '@/stores/tickets'
 import type { SortField } from '@/types/query'
@@ -36,6 +36,7 @@ import type { TicketSummary } from '@/types/ticket'
 
 const tickets = useTicketsStore()
 const session = useSessionStore()
+const preferences = usePreferencesStore()
 const {
   items,
   total,
@@ -76,7 +77,11 @@ function onTeamToggle(event: Event): void {
   }
 }
 
+// Loaded the first time it is needed: most visits never create a ticket.
+const NewTicketDialog = defineAsyncComponent(() => import('@/components/tickets/NewTicketDialog.vue'))
 const newTicketOpen = ref(false)
+const newTicketRequested = ref(false)
+watch(newTicketOpen, (open) => open && (newTicketRequested.value = true))
 useAutoRefresh()
 const updatedText = computed(() =>
   refreshedAt.value === null ? null : `Updated ${formatRelativeTime(new Date(refreshedAt.value).toISOString(), now.value)}`,
@@ -85,6 +90,31 @@ const filtersBar = useTemplateRef<InstanceType<typeof FiltersBar>>('filtersBar')
 
 // Route → store → fetch: the URL is the only writer of the list query.
 watch(query, (next) => void tickets.setQuery(next), { immediate: true })
+
+/*
+ * Screen readers hear what a filter, search, sort or page change produced. The text only changes
+ * when a load for a new query settles, so a background refresh with the same result stays silent.
+ */
+const resultsText = ref('')
+let announceNext = false
+watch(query, () => (announceNext = true))
+watch([status, total, pageCount], async ([current]) => {
+  if (current !== 'ready') return
+  const count = total.value === 0 ? 'No tickets match' : `${total.value} ${total.value === 1 ? 'ticket' : 'tickets'}`
+  const text = pageCount.value > 1 && total.value > 0 ? `${count}, page ${query.value.page} of ${pageCount.value}` : count
+  const repeat = announceNext && text === resultsText.value
+  announceNext = false
+  if (repeat) {
+    // Same words for a new query: clearing first makes the region count as changed.
+    resultsText.value = ''
+    await nextTick()
+  }
+  resultsText.value = text
+})
+
+const selectionText = computed(() =>
+  selectedCount.value === 0 ? '' : `${selectedCount.value} ${selectedCount.value === 1 ? 'ticket' : 'tickets'} selected`,
+)
 
 // A deletion or a bulk change can leave the user past the last page.
 watch([status, total, () => items.value.length], () => {
@@ -189,7 +219,7 @@ useKeyboardShortcuts({
   Escape: () => {
     if (openTicketId.value === null) tickets.clearSelection()
   },
-})
+}, { enabled: () => preferences.shortcutsEnabled })
 </script>
 
 <template>
@@ -212,7 +242,7 @@ useKeyboardShortcuts({
             :class="overviewStatus === 'error' ? 'bg-risk-fill' : 'bg-ok'"
             aria-hidden="true"
           />
-          {{ updatedText }}
+          {{ updatedText }}<template v-if="preferences.autoRefreshPaused"> · auto-refresh paused</template>
           <span v-if="overviewStatus === 'error'" class="sr-only">, the last refresh failed</span>
         </p>
       </template>
@@ -220,6 +250,9 @@ useKeyboardShortcuts({
 
     <main class="mx-auto max-w-[1440px] space-y-3 px-4 pt-4 pb-24 sm:px-6">
       <h1 class="sr-only">Tickets</h1>
+      <!-- Live regions are mounted from the start; one mounted together with its text is not announced. -->
+      <p class="sr-only" role="status" data-testid="results-status">{{ resultsText }}</p>
+      <p class="sr-only" role="status" data-testid="selection-status">{{ selectionText }}</p>
 
       <OverviewStrip
         :overview="overview"
@@ -364,6 +397,7 @@ useKeyboardShortcuts({
 
     <RouterView />
     <NewTicketDialog
+      v-if="newTicketRequested"
       :open="newTicketOpen"
       :team="session.team"
       @close="newTicketOpen = false"

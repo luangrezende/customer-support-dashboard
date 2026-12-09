@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, CircleAlert, Clock, Pencil, RefreshCw, SearchX, Sparkles, Trash2, X } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { assistApi } from '@/api/assist'
 import { loadFailureHint } from '@/api/http'
@@ -16,6 +16,7 @@ import { useAsyncTask } from '@/composables/useAsyncTask'
 import { useNow } from '@/composables/useNow'
 import { useRefreshHold } from '@/composables/useRefreshHold'
 import { useTicketRouting } from '@/composables/useTicketRouting'
+import { describeChange } from '@/lib/conflict'
 import { formatDateTime, formatRelativeTime, slaStateAt } from '@/lib/format'
 import { CATEGORY_LABELS, ticketNumber } from '@/lib/ticketMeta'
 import { useSessionStore } from '@/stores/session'
@@ -23,8 +24,11 @@ import { useTicketDetailStore } from '@/stores/ticketDetail'
 import type { SlaState, TicketChanges } from '@/types/ticket'
 import ActivityTimeline from './ActivityTimeline.vue'
 import CommentComposer from './CommentComposer.vue'
-import TicketEditForm from './TicketEditForm.vue'
 import TicketFacts from './TicketFacts.vue'
+
+// The form is only needed once someone edits, so it stays out of the first load.
+type EditFormModule = typeof import('./TicketEditForm.vue')
+const TicketEditForm = defineAsyncComponent<EditFormModule['default']>(() => import('./TicketEditForm.vue'))
 
 const props = defineProps<{ id: number }>()
 
@@ -162,15 +166,52 @@ async function onEditSaved(): Promise<void> {
 
 const saveNotice = ref<'idle' | 'saving' | 'saved'>('idle')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
+let unmounted = false
 
 async function onChange(changes: TicketChanges): Promise<void> {
   clearTimeout(noticeTimer)
   saveNotice.value = 'saving'
   const result = await detail.save(changes, { optimistic: true })
+  // The save can settle after the drawer closed; a timer started now would outlive it.
+  if (unmounted) return
   saveNotice.value = result.ok ? 'saved' : 'idle'
   if (result.ok) noticeTimer = setTimeout(() => (saveNotice.value = 'idle'), 2000)
 }
-onBeforeUnmount(() => clearTimeout(noticeTimer))
+onBeforeUnmount(() => {
+  unmounted = true
+  clearTimeout(noticeTimer)
+})
+
+// --- A conflict is announced where the user is looking: scrolled into view, with focus on Reload.
+
+const conflictAlert = useTemplateRef<InstanceType<typeof AlertBox>>('conflictAlert')
+const reloadButton = useTemplateRef<InstanceType<typeof BaseButton>>('reloadButton')
+const changesAlert = useTemplateRef<InstanceType<typeof AlertBox>>('changesAlert')
+
+watch(conflict, async (conflicted) => {
+  if (!conflicted) return
+  await nextTick()
+  // The alert sits at the top of the scroller, which may be scrolled far below it.
+  ;(conflictAlert.value?.$el as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' })
+  ;(reloadButton.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
+})
+
+// After Reload the Reload button is gone, so focus moves to what replaced it.
+watch(
+  () => detail.notice,
+  async (notice) => {
+    if (!notice) return
+    await nextTick()
+    ;(changesAlert.value?.$el as HTMLElement | undefined)?.focus()
+  },
+)
+
+async function settleNotice(retry: TicketChanges | null): Promise<void> {
+  detail.dismissNotice()
+  await nextTick()
+  ;(editButton.value?.$el as HTMLElement | undefined)?.focus()
+  if (retry) void onChange(retry)
+}
 
 async function confirmDelete(): Promise<void> {
   deleting.value = true
@@ -254,16 +295,35 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
           verbose
         />
       </div>
+      <!-- Holds the SLA band's place while loading, so the list below does not move when it appears. -->
+      <div
+        v-else-if="status === 'loading' || status === 'idle'"
+        class="mt-3 h-[3.25rem] rounded-control bg-sunken motion-safe:animate-pulse"
+        aria-hidden="true"
+      />
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <div v-if="status === 'loading' || status === 'idle'" role="status" class="space-y-6 p-5 motion-safe:animate-pulse">
+      <!-- The blocks take the heights of the loaded sections (fact rows, description, activity), so the content does not jump on arrival. -->
+      <div v-if="status === 'loading' || status === 'idle'" role="status" class="space-y-6 px-5 pt-4 pb-6 motion-safe:animate-pulse">
         <span class="sr-only">Loading ticket</span>
-        <div class="grid gap-x-8 gap-y-3 sm:grid-cols-2" aria-hidden="true">
-          <span v-for="n in 6" :key="n" class="h-6 rounded-control bg-sunken" />
+        <div class="grid gap-x-8 gap-y-0.5 sm:grid-cols-2" aria-hidden="true">
+          <div v-for="column in 2" :key="column">
+            <span v-for="row in 4" :key="row" class="flex min-h-control-sm items-center">
+              <span class="h-4 w-full rounded bg-sunken" />
+            </span>
+          </div>
         </div>
-        <span class="block h-20 rounded-control bg-sunken" aria-hidden="true" />
-        <span class="block h-32 rounded-control bg-sunken" aria-hidden="true" />
+        <div class="border-t border-line pt-5" aria-hidden="true">
+          <span class="-mt-1.5 mb-2 block h-8 w-28 rounded-control bg-sunken" />
+          <span v-for="line in 3" :key="line" class="flex h-6 items-center">
+            <span class="h-4 rounded bg-sunken" :class="line === 3 ? 'w-2/3' : 'w-full'" />
+          </span>
+        </div>
+        <div class="border-t border-line pt-5" aria-hidden="true">
+          <span class="mb-3 flex h-5 items-center"><span class="h-4 w-32 rounded bg-sunken" /></span>
+          <span class="block h-16 rounded-control bg-sunken" />
+        </div>
       </div>
 
       <StateMessage
@@ -286,14 +346,23 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
       </StateMessage>
 
       <div v-else-if="ticket" class="space-y-6 px-5 pt-4 pb-6">
-        <AlertBox v-if="conflict" tone="warning">
+        <AlertBox v-if="conflict" ref="conflictAlert" tone="warning">
           This ticket changed since you opened it. Your last change was not saved.
           <template v-if="editing">What you typed in the form is kept.</template>
           <template #action>
-            <BaseButton size="sm" @click="detail.reload()">
+            <BaseButton ref="reloadButton" size="sm" @click="detail.reload()">
               <RefreshCw class="size-4" aria-hidden="true" />
               Reload
             </BaseButton>
+          </template>
+        </AlertBox>
+        <AlertBox v-else-if="detail.notice" ref="changesAlert" tone="info" role="status" tabindex="-1" class="focus-visible:outline-offset-0">
+          {{ detail.notice.text }}
+          <template #action>
+            <BaseButton v-if="detail.notice.retry" size="sm" @click="settleNotice(detail.notice.retry)">
+              {{ describeChange(detail.notice.retry) }} again
+            </BaseButton>
+            <BaseButton size="sm" variant="ghost" @click="settleNotice(null)">Dismiss</BaseButton>
           </template>
         </AlertBox>
 
@@ -337,7 +406,7 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
           </h3>
           <ActivityTimeline :comments="ticket.comments" :history="ticket.history" :customer="ticket" :now="now" />
           <p v-if="commentCount === 0" class="mt-4 text-label text-ink-subtle">
-            No comments yet. Replies and internal notes you add below appear here.
+            No comments yet. Comments you add below are recorded on this ticket.
           </p>
         </section>
       </div>

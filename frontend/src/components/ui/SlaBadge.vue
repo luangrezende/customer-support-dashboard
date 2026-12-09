@@ -45,7 +45,8 @@ const dueText = computed(() => {
   return format.format(new Date(due)).replace(',', '')
 })
 
-const title = computed(() => `${meta.value.label}. Due ${formatDateTime(props.dueAt)}`)
+const dueFull = computed(() => formatDateTime(props.dueAt))
+const title = computed(() => `${meta.value.label}. Due ${dueFull.value}`)
 </script>
 
 <template>
@@ -67,6 +68,7 @@ const title = computed(() => `${meta.value.label}. Due ${formatDateTime(props.du
   <span v-else-if="sla.state === 'met'" class="inline-flex items-center gap-1.5 text-body whitespace-nowrap text-ok" :title="title">
     <CircleCheck class="size-3.5" aria-hidden="true" />
     Met
+    <span class="sr-only">, due {{ dueFull }}</span>
   </span>
 
   <span v-else class="inline-flex items-center gap-2 text-body whitespace-nowrap" :title="title">
@@ -76,6 +78,7 @@ const title = computed(() => `${meta.value.label}. Due ${formatDateTime(props.du
     <span class="tabular-nums" :class="style.text">
       <span v-if="sla.label !== meta.label" class="sr-only">{{ meta.label }}:</span>
       {{ sla.label }}
+      <span class="sr-only">, due {{ dueFull }}</span>
     </span>
   </span>
 </template>

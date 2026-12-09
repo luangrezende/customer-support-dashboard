@@ -12,13 +12,13 @@ defineProps<{
 <template>
   <button
     type="button"
-    class="inline-flex min-h-control w-full items-center justify-between gap-1.5 rounded-control border px-2.5 text-body whitespace-nowrap disabled:cursor-not-allowed disabled:border-line disabled:bg-sunken disabled:text-ink-subtle aria-expanded:border-ink-faint sm:w-auto"
+    class="inline-flex min-h-control w-full items-center justify-between gap-1.5 rounded-control border px-2.5 text-body whitespace-nowrap disabled:cursor-not-allowed disabled:border-line disabled:bg-sunken disabled:text-ink-subtle aria-expanded:border-ink-subtle sm:w-auto"
     :class="
       active
         ? 'border-accent-line bg-accent-soft text-ink hover:border-accent'
         : filter
-          ? 'border-dashed border-line-strong text-ink-muted hover:border-ink-faint hover:bg-surface hover:text-ink'
-          : 'border-line-strong bg-surface text-ink hover:border-ink-faint'
+          ? 'border-dashed border-control-line text-ink-muted hover:border-ink-subtle hover:bg-surface hover:text-ink'
+          : 'border-control-line bg-surface text-ink hover:border-ink-subtle'
     "
   >
     <span class="min-w-0 overflow-hidden text-ellipsis"><slot /></span>

@@ -2,11 +2,17 @@
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { nextTick, ref, watch } from 'vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import { useToastStore, type Toast } from '@/stores/toasts'
 
 const store = useToastStore()
 const { toasts } = storeToRefs(store)
+
+function runAction(toast: Toast): void {
+  store.dismiss(toast.id)
+  toast.action?.run()
+}
 
 const TONES = {
   success: { icon: CircleCheck, className: 'text-ok' },
@@ -50,9 +56,14 @@ watch(toasts, async (list: Toast[]) => {
         :key="toast.id"
         :data-tone="toast.tone"
         class="pointer-events-auto flex items-center gap-2.5 rounded-panel border border-line bg-surface py-1 pr-1 pl-3 text-body text-ink shadow-overlay"
+        @pointerenter="store.hold(toast.id, 'pointer')"
+        @pointerleave="store.release(toast.id, 'pointer')"
+        @focusin="store.hold(toast.id, 'focus')"
+        @focusout="store.release(toast.id, 'focus')"
       >
         <component :is="TONES[toast.tone].icon" class="size-4 shrink-0" :class="TONES[toast.tone].className" aria-hidden="true" />
         <p class="flex-1 py-2">{{ toast.message }}</p>
+        <BaseButton v-if="toast.action" size="sm" variant="ghost" @click="runAction(toast)">{{ toast.action.label }}</BaseButton>
         <IconButton label="Dismiss notification" tooltip="Dismiss" @click="store.dismiss(toast.id)">
           <X class="size-4" aria-hidden="true" />
         </IconButton>

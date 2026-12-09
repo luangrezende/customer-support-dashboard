@@ -27,7 +27,7 @@ async function onChange(event: Event): Promise<void> {
       <slot />
     </span>
     <ChevronDown
-      class="pointer-events-none size-3.5 shrink-0 text-ink-faint opacity-0 group-has-[select:enabled]:group-hover:opacity-100 group-has-[select:focus-visible]:opacity-100 pointer-coarse:opacity-100"
+      class="pointer-events-none size-3.5 shrink-0 text-ink-faint group-has-[select:enabled]:group-hover:text-ink-muted group-has-[select:focus-visible]:text-ink-muted"
       aria-hidden="true"
     />
     <select

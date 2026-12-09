@@ -10,6 +10,8 @@ import type {
   CreateTicketRequest,
   TicketDetail,
   TicketOverview,
+  TicketPriority,
+  TicketStatus,
   TicketSummary,
 } from '@/types/ticket'
 import { useToastStore } from './toasts'
@@ -29,8 +31,55 @@ function describeBulk(count: number, changes: BulkChanges): string {
   return changes.assignee ? `${subject} assigned to ${changes.assignee}` : `${subject} unassigned`
 }
 
+function describeUndo(count: number, changes: BulkChanges): string {
+  const subject = `${count} ${count === 1 ? 'ticket' : 'tickets'}`
+  const field = 'status' in changes ? 'status' : 'priority' in changes ? 'priority' : 'assignee'
+  return `${subject} back to the previous ${field}`
+}
+
 function conflictMessage(prefix: string, ids: number[]): string {
   return `${prefix}: ${ids.length ? ids.map(ticketNumber).join(', ') : 'some tickets'} changed since the list loaded.`
+}
+
+/** Tickets that held the same value before a bulk change, so one request can put it back. */
+export interface UndoGroup {
+  changes: BulkChanges
+  ids: number[]
+}
+
+function bulkValue(ticket: TicketSummary, changes: BulkChanges): string | null {
+  if ('status' in changes) return ticket.status
+  if ('priority' in changes) return ticket.priority
+  return ticket.assignee
+}
+
+function restoring(changes: BulkChanges, value: string | null): BulkChanges {
+  if ('status' in changes) return { status: value as TicketStatus }
+  if ('priority' in changes) return { priority: value as TicketPriority }
+  return { assignee: value }
+}
+
+/**
+ * Groups the updated tickets by the value they had before, since a bulk request sets one value for
+ * all its items. Tickets that already held the new value need nothing restored.
+ */
+export function undoGroups(
+  before: readonly TicketSummary[],
+  updated: readonly TicketSummary[],
+  changes: BulkChanges,
+): UndoGroup[] {
+  const previous = new Map(before.map((ticket) => [ticket.id, ticket]))
+  const groups = new Map<string | null, UndoGroup>()
+  for (const ticket of updated) {
+    const old = previous.get(ticket.id)
+    if (!old) continue
+    const oldValue = bulkValue(old, changes)
+    if (oldValue === bulkValue(ticket, changes)) continue
+    const group = groups.get(oldValue) ?? { changes: restoring(changes, oldValue), ids: [] }
+    group.ids.push(ticket.id)
+    groups.set(oldValue, group)
+  }
+  return [...groups.values()]
 }
 
 // Writes that land close together share one refetch.
@@ -249,7 +298,12 @@ export const useTicketsStore = defineStore('tickets', () => {
       })
       changed = true
       replaceRows(updated)
-      toasts.success(`${describeBulk(updated.length, changes)}.`)
+      const groups = undoGroups(selected, updated, changes)
+      const versions = new Map(updated.map(({ id, version }) => [id, version]))
+      toasts.success(
+        `${describeBulk(updated.length, changes)}.`,
+        groups.length ? { action: { label: 'Undo', run: () => void undoBulk(groups, versions, changes) } } : undefined,
+      )
       return true
     } catch (caught) {
       const failure = asApiError(caught)
@@ -258,6 +312,50 @@ export const useTicketsStore = defineStore('tickets', () => {
         toasts.error(`${conflictMessage('Nothing was changed', failure.conflictIds)} Review and try again.`)
       } else {
         toasts.error(userMessage(failure))
+      }
+      return false
+    } finally {
+      bulkSaving.value = false
+      settle(changed)
+    }
+  }
+
+  /**
+   * Puts the previous values back, one bulk request per value. The versions are the ones the
+   * change returned, so a ticket someone touched in between answers 409 and is left alone.
+   */
+  async function undoBulk(groups: UndoGroup[], versions: ReadonlyMap<number, number>, original: BulkChanges): Promise<boolean> {
+    if (bulkSaving.value) {
+      toasts.error('Another bulk change is still running. Try undoing again in a moment.')
+      return false
+    }
+    bulkSaving.value = true
+    const settle = startWrite()
+    const total = groups.reduce((sum, group) => sum + group.ids.length, 0)
+    let restored = 0
+    let changed = false
+    try {
+      for (const group of groups) {
+        const { updated } = await ticketsApi.bulkUpdate({
+          items: group.ids.map((id) => ({ id, version: versions.get(id) ?? 0 })),
+          ...group.changes,
+        })
+        changed = true
+        restored += updated.length
+        replaceRows(updated)
+      }
+      // The API only ever shortens a deadline when priority rises, so undoing that cannot lengthen it again.
+      const note = 'priority' in original ? ' SLA deadlines that were shortened stay as they are.' : ''
+      toasts.success(`Undone: ${describeUndo(restored, original)}.${note}`)
+      return true
+    } catch (caught) {
+      const failure = asApiError(caught)
+      const done = restored > 0 ? ` ${restored} of ${total} tickets were restored.` : ' Nothing was restored.'
+      if (failure.isConflict) {
+        changed = true
+        toasts.error(`${conflictMessage('Could not undo', failure.conflictIds)}${done}`)
+      } else {
+        toasts.error(`Could not undo. ${userMessage(failure)}${done}`)
       }
       return false
     } finally {
@@ -339,6 +437,7 @@ export const useTicketsStore = defineStore('tickets', () => {
     setPageSelected,
     clearSelection,
     bulkUpdate,
+    undoBulk,
     remove,
     create,
   }

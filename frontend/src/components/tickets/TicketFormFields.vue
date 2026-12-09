@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useId, useTemplateRef } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 import FormField from '@/components/ui/FormField.vue'
-import { TICKET_LIMITS, type FieldErrors } from '@/lib/ticketForm'
+import { lengthNotice, TICKET_LIMITS, type FieldErrors } from '@/lib/ticketForm'
 
 const { errors, descriptionRows = 5, autofocusTitle = false } = defineProps<{
   errors: FieldErrors
@@ -20,11 +20,18 @@ const nameId = `${id}-name`
 const emailId = `${id}-email`
 const groupErrorId = `${id}-customer-error`
 const titleInput = useTemplateRef<HTMLInputElement>('titleInput')
+const nameNotice = computed(() => lengthNotice(customerName.value, TICKET_LIMITS.customerNameMax))
 
 /** Both inputs carry the group's "name or email" error, so either one announces it. */
 function customerControl(field: 'customerName' | 'customerEmail') {
   const ownErrorId = `${field === 'customerName' ? nameId : emailId}-error`
-  const describedBy = [errors[field] ? ownErrorId : null, errors.customer ? groupErrorId : null].filter(Boolean).join(' ')
+  const describedBy = [
+    errors[field] ? ownErrorId : null,
+    errors.customer ? groupErrorId : null,
+    field === 'customerName' && nameNotice.value ? `${nameId}-count` : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
   return {
     id: field === 'customerName' ? nameId : emailId,
     ownErrorId,
@@ -38,25 +45,30 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
 
 <template>
   <div class="space-y-4">
-    <FormField v-slot="{ control }" label="Title" :error="errors.title">
+    <FormField
+      v-slot="{ control }"
+      label="Title"
+      required
+      :error="errors.title"
+      :limit="{ value: title, max: TICKET_LIMITS.titleMax }"
+    >
       <input
         ref="titleInput"
         v-bind="control"
         v-model="title"
         class="form-control"
-        :maxlength="TICKET_LIMITS.titleMax"
         autocomplete="off"
         :autofocus="autofocusTitle || undefined"
       />
     </FormField>
-    <FormField v-slot="{ control }" label="Description" :error="errors.description">
-      <textarea
-        v-bind="control"
-        v-model="description"
-        :rows="descriptionRows"
-        class="form-control resize-y"
-        :maxlength="TICKET_LIMITS.descriptionMax"
-      />
+    <FormField
+      v-slot="{ control }"
+      label="Description"
+      required
+      :error="errors.description"
+      :limit="{ value: description, max: TICKET_LIMITS.descriptionMax }"
+    >
+      <textarea v-bind="control" v-model="description" :rows="descriptionRows" class="form-control resize-y" />
     </FormField>
 
     <fieldset>
@@ -74,7 +86,6 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
             v-model="customerName"
             class="form-control"
             autocomplete="off"
-            :maxlength="TICKET_LIMITS.customerNameMax"
             :aria-invalid="customerControl(field)['aria-invalid']"
             :aria-describedby="customerControl(field)['aria-describedby']"
           />
@@ -90,6 +101,14 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
           />
           <p v-if="errors[field]" :id="customerControl(field).ownErrorId" class="mt-1 text-label text-breach">
             {{ errors[field] }}
+          </p>
+          <p
+            v-if="field === 'customerName' && nameNotice"
+            :id="`${nameId}-count`"
+            class="mt-1 text-right text-label tabular-nums"
+            :class="nameNotice.over ? 'font-medium text-breach' : 'text-ink-subtle'"
+          >
+            {{ nameNotice.text }}
           </p>
         </div>
       </div>

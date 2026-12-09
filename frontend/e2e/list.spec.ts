@@ -1,8 +1,6 @@
 import type { PagedResult, TicketOverview, TicketSummary } from '../src/types/ticket.ts'
 import { expect, openTile, rowMenu, test, ticketRow, ticketRows, ticketTable, toast, uniqueToken } from './support/fixtures.ts'
 
-const PRIORITY_RANK: Record<string, number> = { High: 3, Medium: 2, Low: 1 }
-
 test.describe('ticket list', () => {
   test('loads with a summary band that matches the API', async ({ page, request }) => {
     const overview = (await (await request.get('/api/tickets/overview')).json()) as TicketOverview
@@ -51,18 +49,35 @@ test.describe('ticket list', () => {
 
     await expect(page).toHaveURL(/[?&]sort=priority/)
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toHaveAttribute('aria-sort', 'descending')
+    // The table keeps the old rows (aria-busy) until the sorted page arrives, so read only once it settled.
+    await expect(ticketTable(page)).not.toHaveAttribute('aria-busy', 'true')
     await expect(ticketRows(page).first()).toContainText('High')
 
-    const labels = await ticketRows(page).evaluateAll((rows) =>
-      rows.map((row) => /\b(High|Medium|Low)\b/.exec(row.querySelectorAll('td')[4]?.textContent ?? '')?.[1] ?? ''),
-    )
-    const ranks = labels.map((label) => PRIORITY_RANK[label] ?? 0)
-    expect(ranks.every((rank) => rank > 0)).toBe(true)
-    expect(ranks).toEqual([...ranks].sort((a, b) => b - a))
+    const priorityRanks = () =>
+      ticketTable(page).evaluate((table) => {
+        const column = [...table.querySelectorAll('thead th')].findIndex((th) => th.textContent?.trim() === 'Priority')
+        return [...table.querySelectorAll('tbody tr')].map((row) => {
+          const label = /\b(High|Medium|Low)\b/.exec(row.querySelectorAll('td')[column]?.textContent ?? '')?.[1] ?? ''
+          return label === 'High' ? 3 : label === 'Medium' ? 2 : label === 'Low' ? 1 : 0
+        })
+      })
+    await expect
+      .poll(async () => {
+        const ranks = await priorityRanks()
+        return ranks.length > 0 && ranks.every((rank) => rank > 0) && ranks.every((rank, i) => i === 0 || ranks[i - 1]! >= rank)
+      })
+      .toBe(true)
 
     await ticketTable(page).getByRole('button', { name: 'Priority' }).click()
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toHaveAttribute('aria-sort', 'ascending')
+    await expect(ticketTable(page)).not.toHaveAttribute('aria-busy', 'true')
     await expect(ticketRows(page).first()).toContainText('Low')
+    await expect
+      .poll(async () => {
+        const ranks = await priorityRanks()
+        return ranks.length > 0 && ranks.every((rank) => rank > 0) && ranks.every((rank, i) => i === 0 || ranks[i - 1]! <= rank)
+      })
+      .toBe(true)
   })
 
   test('filters by status together with a search', async ({ page, request }) => {

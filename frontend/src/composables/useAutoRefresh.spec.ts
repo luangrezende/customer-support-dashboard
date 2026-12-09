@@ -3,6 +3,7 @@ import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultQuery } from '@/lib/ticketQuery'
 import { json, makeSummary, page, recorded } from '@/test/fixtures'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useSessionStore } from '@/stores/session'
 import { useTicketsStore } from '@/stores/tickets'
 import { AUTO_REFRESH_MS, useAutoRefresh } from './useAutoRefresh'
@@ -64,6 +65,20 @@ describe('useAutoRefresh', () => {
 
     settle(false)
     await vi.advanceTimersByTimeAsync(AUTO_REFRESH_MS)
+    expect(listCalls()).toHaveLength(1)
+  })
+
+  it('stops refreshing while paused, also when the tab becomes visible, and refreshes at once on resume', async () => {
+    const preferences = usePreferencesStore()
+    preferences.setAutoRefreshPaused(true)
+
+    await vi.advanceTimersByTimeAsync(AUTO_REFRESH_MS * 2)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    preferences.setAutoRefreshPaused(false)
+    await vi.advanceTimersByTimeAsync(0)
     expect(listCalls()).toHaveLength(1)
   })
 
