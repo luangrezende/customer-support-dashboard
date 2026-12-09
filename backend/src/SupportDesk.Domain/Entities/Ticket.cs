@@ -31,23 +31,37 @@ public sealed class Ticket
 
     public DateTime DueAt { get; private set; }
 
+    // From this moment on the ticket counts as at risk. Stored so SLA filters can compare it in SQL;
+    // it is always SlaPolicy.AtRiskFrom(CreatedAt, DueAt).
+    public DateTime AtRiskFrom { get; private set; }
+
     public int Version { get; private set; } = 1;
 
     public List<Comment> Comments { get; } = [];
 
     public List<TicketEvent> Events { get; } = [];
 
-    public SlaState GetSlaState(DateTime now) => SlaPolicy.Evaluate(Priority, DueAt, ResolvedAt, now);
+    public bool IsTerminal => Status is TicketStatus.Resolved or TicketStatus.Closed;
 
-    // A priority change can bring the deadline forward but never push it back, so demoting a ticket
-    // cannot erase an SLA that was already running.
+    public SlaState GetSlaState(DateTime now) => SlaPolicy.Evaluate(CreatedAt, DueAt, ResolvedAt, now);
+
+    // On an active ticket a priority change can bring the deadline forward but never push it back, so
+    // demoting a ticket cannot erase an SLA that was already running. Once the ticket is Resolved or Closed the
+    // deadline is frozen, so a met SLA cannot turn into a breached one by editing the priority afterwards.
+    // The rule looks at the status at the time of the call: callers that change both apply the status first.
     public void SetPriority(TicketPriority priority)
     {
         Priority = priority;
+        if (IsTerminal)
+        {
+            return;
+        }
+
         var due = SlaPolicy.DueAt(CreatedAt, priority);
         if (due < DueAt)
         {
             DueAt = due;
+            AtRiskFrom = SlaPolicy.AtRiskFrom(CreatedAt, due);
         }
     }
 
@@ -64,8 +78,11 @@ public sealed class Ticket
         Version++;
     }
 
-    public static Ticket Create(string title, string description, TicketPriority priority, DateTime now) =>
-        new()
+    public static Ticket Create(string title, string description, TicketPriority priority, DateTime now)
+    {
+        var due = SlaPolicy.DueAt(now, priority);
+
+        return new Ticket
         {
             Title = title,
             Description = description,
@@ -73,6 +90,8 @@ public sealed class Ticket
             UpdatedAt = now,
             Status = TicketStatus.Open,
             Priority = priority,
-            DueAt = SlaPolicy.DueAt(now, priority),
+            DueAt = due,
+            AtRiskFrom = SlaPolicy.AtRiskFrom(now, due),
         };
+    }
 }

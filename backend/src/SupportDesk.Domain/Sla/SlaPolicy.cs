@@ -6,8 +6,9 @@ namespace SupportDesk.Domain.Sla;
 
 public static class SlaPolicy
 {
-    // A ticket is at risk once the time left is at most this share of its target window.
-    private const double AtRiskShare = 0.25;
+    // A ticket is at risk once the time left is at most a quarter of its own window (DueAt - CreatedAt).
+    // The window is the one the ticket actually runs on: a demoted ticket keeps the tighter deadline it already had.
+    private const int AtRiskDivisor = 4;
 
     public static TimeSpan TargetFor(TicketPriority priority) => priority switch
     {
@@ -19,7 +20,10 @@ public static class SlaPolicy
 
     public static DateTime DueAt(DateTime createdAt, TicketPriority priority) => createdAt + TargetFor(priority);
 
-    public static SlaState Evaluate(TicketPriority priority, DateTime dueAt, DateTime? resolvedAt, DateTime now)
+    public static DateTime AtRiskFrom(DateTime createdAt, DateTime dueAt) =>
+        dueAt - TimeSpan.FromTicks((dueAt - createdAt).Ticks / AtRiskDivisor);
+
+    public static SlaState Evaluate(DateTime createdAt, DateTime dueAt, DateTime? resolvedAt, DateTime now)
     {
         if (resolvedAt is { } resolved)
         {
@@ -31,7 +35,7 @@ public static class SlaPolicy
             return SlaState.Breached;
         }
 
-        return dueAt - now <= AtRiskWindow(priority) ? SlaState.AtRisk : SlaState.OnTrack;
+        return now >= AtRiskFrom(createdAt, dueAt) ? SlaState.AtRisk : SlaState.OnTrack;
     }
 
     // Query form of Evaluate so SLA filters run in the database. SlaPolicyTests keeps the two in agreement.
@@ -42,34 +46,15 @@ public static class SlaPolicy
         var wantsBreached = states.Contains(SlaState.Breached);
         var wantsMet = states.Contains(SlaState.Met);
 
-        var highRiskStart = now + AtRiskWindow(TicketPriority.High);
-        var mediumRiskStart = now + AtRiskWindow(TicketPriority.Medium);
-        var lowRiskStart = now + AtRiskWindow(TicketPriority.Low);
-
         return t =>
             (wantsMet && t.ResolvedAt != null && t.ResolvedAt <= t.DueAt)
             || (wantsBreached && (t.ResolvedAt != null ? t.ResolvedAt > t.DueAt : t.DueAt < now))
-            || (wantsAtRisk && t.ResolvedAt == null && t.DueAt >= now
-                && t.DueAt <= (t.Priority == TicketPriority.High ? highRiskStart
-                    : t.Priority == TicketPriority.Medium ? mediumRiskStart : lowRiskStart))
-            || (wantsOnTrack && t.ResolvedAt == null && t.DueAt >= now
-                && t.DueAt > (t.Priority == TicketPriority.High ? highRiskStart
-                    : t.Priority == TicketPriority.Medium ? mediumRiskStart : lowRiskStart));
+            || (wantsAtRisk && t.ResolvedAt == null && t.DueAt >= now && t.AtRiskFrom <= now)
+            || (wantsOnTrack && t.ResolvedAt == null && t.DueAt >= now && t.AtRiskFrom > now);
     }
 
     // Active tickets that are already late, about to be late, or high priority with nobody on them.
-    public static Expression<Func<Ticket, bool>> NeedsAttention(DateTime now)
-    {
-        var highRiskStart = now + AtRiskWindow(TicketPriority.High);
-        var mediumRiskStart = now + AtRiskWindow(TicketPriority.Medium);
-        var lowRiskStart = now + AtRiskWindow(TicketPriority.Low);
-
-        return t =>
-            t.ResolvedAt == null
-            && (t.DueAt <= (t.Priority == TicketPriority.High ? highRiskStart
-                    : t.Priority == TicketPriority.Medium ? mediumRiskStart : lowRiskStart)
-                || (t.Priority == TicketPriority.High && t.Assignee == null));
-    }
-
-    private static TimeSpan AtRiskWindow(TicketPriority priority) => TargetFor(priority) * AtRiskShare;
+    public static Expression<Func<Ticket, bool>> NeedsAttention(DateTime now) =>
+        t => t.ResolvedAt == null
+            && (t.AtRiskFrom <= now || (t.Priority == TicketPriority.High && t.Assignee == null));
 }
