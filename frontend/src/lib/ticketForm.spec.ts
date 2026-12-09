@@ -38,6 +38,8 @@ describe('validateTicketForm', () => {
     'a b@example.com',
     'Ana <a@example.com>',
     'a@b.c',
+    'a@-.com',
+    'a@example-.com',
     'a@example.com/x',
     `${'a'.repeat(250)}@b.com`,
   ])('rejects %s as an email', (customerEmail) => {

@@ -27,6 +27,8 @@ public sealed class EmailRuleTests
     [InlineData("a@b.123")]
     [InlineData("a@b..com")]
     [InlineData("a@.com")]
+    [InlineData("a@-.com")]
+    [InlineData("a@example-.com")]
     [InlineData("@example.com")]
     [InlineData("a b@example.com")]
     [InlineData("a@exa mple.com")]

@@ -44,7 +44,7 @@ export const TICKET_LIMITS = {
 } as const
 
 // Same rule as the API: a plain address, no query strings or display names.
-const EMAIL = /^[A-Za-z0-9._%+'-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/
+const EMAIL = /^[A-Za-z0-9._%+'-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/
 
 const CONTACT_REQUIRED = 'Add a customer name or email.'
 const CONTACT_KEPT = 'Keep a customer name or an email.'
