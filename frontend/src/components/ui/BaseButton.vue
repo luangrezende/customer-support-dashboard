@@ -2,11 +2,18 @@
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md'
 
-const { variant = 'secondary', size = 'md', type = 'button', loading = false } = defineProps<{
+const {
+  variant = 'secondary',
+  size = 'md',
+  type = 'button',
+  loading = false,
+  disabled = false,
+} = defineProps<{
   variant?: Variant
   size?: Size
   type?: 'button' | 'submit'
   loading?: boolean
+  disabled?: boolean
 }>()
 
 const VARIANTS: Record<Variant, string> = {
@@ -25,7 +32,7 @@ const SIZES: Record<Size, string> = {
 <template>
   <button
     :type="type"
-    :disabled="loading || undefined"
+    :disabled="disabled || loading"
     :aria-busy="loading || undefined"
     class="inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap disabled:cursor-not-allowed"
     :class="[VARIANTS[variant], SIZES[size]]"
