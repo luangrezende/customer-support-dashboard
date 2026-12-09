@@ -9,6 +9,7 @@ import SelectMenu from '@/components/ui/SelectMenu.vue'
 import { useDebouncedRef } from '@/composables/useDebouncedRef'
 import type { FilterPatch } from '@/composables/useTicketRouting'
 import { formatDay } from '@/lib/format'
+import { usePreferencesStore } from '@/stores/preferences'
 import { CATEGORY_LABELS, PRIORITY_META, SLA_META, SORT_LABELS, STATUS_META } from '@/lib/ticketMeta'
 import {
   DATE_KEYS,
@@ -39,6 +40,7 @@ const priorityOptions = TICKET_PRIORITIES.map((value) => ({ value, label: PRIORI
 const categoryOptions = TICKET_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }))
 const slaOptions = SLA_STATES.map((value) => ({ value, label: SLA_META[value].label }))
 
+const preferences = usePreferencesStore()
 const search = ref(props.query.q)
 const debouncedSearch = useDebouncedRef(search, SEARCH_DEBOUNCE_MS)
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
@@ -130,11 +132,11 @@ defineExpose({
         type="search"
         autocomplete="off"
         placeholder="Search title, description, customer or email"
-        aria-keyshortcuts="/"
+        :aria-keyshortcuts="preferences.shortcutsEnabled ? '/' : undefined"
         class="form-control pr-8 pl-8"
         @keydown.esc.prevent="onSearchEscape"
       />
-      <kbd v-if="!search" class="kbd absolute top-1/2 right-2.5 -translate-y-1/2" aria-hidden="true">/</kbd>
+      <kbd v-if="!search && preferences.shortcutsEnabled" class="kbd absolute top-1/2 right-2.5 -translate-y-1/2 pointer-coarse:hidden" aria-hidden="true">/</kbd>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">

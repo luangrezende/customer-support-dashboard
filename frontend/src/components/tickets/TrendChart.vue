@@ -26,6 +26,9 @@ const totals = computed(() =>
 
 /** Net change of the backlog over the window: positive means it grew. */
 const backlog = computed(() => totals.value.created - totals.value.resolved)
+const backlogExplanation = computed(
+  () => `Created minus resolved in the last 7 days: ${totals.value.created} − ${totals.value.resolved}.`,
+)
 const backlogText = computed(() => `Backlog ${backlog.value > 0 ? '+' : backlog.value < 0 ? '−' : '±'}${Math.abs(backlog.value)}`)
 </script>
 
@@ -41,15 +44,15 @@ const backlogText = computed(() => `Backlog ${backlog.value > 0 ? '+' : backlog.
       <p
         class="text-label font-semibold tabular-nums"
         :class="backlog > 0 ? 'text-risk' : 'text-ok'"
-        :title="`${totals.created} created, ${totals.resolved} resolved in the last 7 days`"
+        :title="backlogExplanation"
       >
-        {{ backlogText }}
+        {{ backlogText }}<span class="sr-only">. {{ backlogExplanation }}</span>
       </p>
     </div>
     <p v-if="points.length === 0" class="mt-3 text-body text-ink-muted">No activity yet.</p>
     <template v-else>
       <ol
-        class="mt-4 grid min-h-28 flex-1 gap-2"
+        class="mt-4 grid min-h-32 flex-1 gap-1 sm:gap-2"
         :style="{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }"
         aria-hidden="true"
       >
@@ -59,13 +62,30 @@ const backlogText = computed(() => `Backlog ${backlog.value > 0 ? '+' : backlog.
           class="flex flex-col"
           :title="`${formatDay(point.date)}: ${point.created} created, ${point.resolved} resolved`"
         >
-          <div class="flex flex-1 items-end justify-center gap-0.5 border-b border-line">
-            <span class="w-full max-w-3 rounded-t-[2px] bg-ink-faint" :style="{ height: height(point.created) }" />
-            <span class="w-full max-w-3 rounded-t-[2px] bg-accent" :style="{ height: height(point.resolved) }" />
+          <!-- The room above the bars holds the value of the tallest one. -->
+          <div class="flex flex-1 items-end justify-center gap-1 border-b border-line pt-4">
+            <span
+              v-for="bar in [
+                { value: point.created, fill: 'bg-ink-faint' },
+                { value: point.resolved, fill: 'bg-accent' },
+              ]"
+              :key="bar.fill"
+              class="relative w-full max-w-3.5 rounded-t-[2px]"
+              :class="bar.fill"
+              :style="{ height: height(bar.value) }"
+            >
+              <span class="absolute bottom-full left-1/2 -translate-x-1/2 text-[0.6875rem] leading-4 text-ink-muted tabular-nums">
+                {{ bar.value }}
+              </span>
+            </span>
           </div>
           <span class="mt-1.5 text-center text-label text-ink-subtle">{{ dayLabel(point.date) }}</span>
         </li>
       </ol>
+      <!-- A title is invisible on touch screens, so the arithmetic behind "Backlog" is written out. -->
+      <p class="mt-2 text-label text-ink-subtle" aria-hidden="true">
+        Backlog = {{ totals.created }} created − {{ totals.resolved }} resolved
+      </p>
       <table class="sr-only">
         <caption>Tickets created and resolved per day</caption>
         <thead>

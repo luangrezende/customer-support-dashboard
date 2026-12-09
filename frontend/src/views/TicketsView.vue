@@ -29,6 +29,7 @@ import { formatRelativeTime } from '@/lib/format'
 import { ticketNumber } from '@/lib/ticketMeta'
 import { nextSort } from '@/lib/ticketQuery'
 import { loadFailureHint } from '@/api/http'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useSessionStore } from '@/stores/session'
 import { useTicketsStore } from '@/stores/tickets'
 import type { SortField } from '@/types/query'
@@ -36,6 +37,7 @@ import type { TicketSummary } from '@/types/ticket'
 
 const tickets = useTicketsStore()
 const session = useSessionStore()
+const preferences = usePreferencesStore()
 const {
   items,
   total,
@@ -214,7 +216,7 @@ useKeyboardShortcuts({
   Escape: () => {
     if (openTicketId.value === null) tickets.clearSelection()
   },
-})
+}, { enabled: () => preferences.shortcutsEnabled })
 </script>
 
 <template>
@@ -237,7 +239,7 @@ useKeyboardShortcuts({
             :class="overviewStatus === 'error' ? 'bg-risk-fill' : 'bg-ok'"
             aria-hidden="true"
           />
-          {{ updatedText }}
+          {{ updatedText }}<template v-if="preferences.autoRefreshPaused"> · auto-refresh paused</template>
           <span v-if="overviewStatus === 'error'" class="sr-only">, the last refresh failed</span>
         </p>
       </template>
