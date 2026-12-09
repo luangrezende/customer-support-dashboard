@@ -337,7 +337,7 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
           </h3>
           <ActivityTimeline :comments="ticket.comments" :history="ticket.history" :customer="ticket" :now="now" />
           <p v-if="commentCount === 0" class="mt-4 text-label text-ink-subtle">
-            No comments yet. Replies and internal notes you add below appear here.
+            No comments yet. Comments you add below are recorded on this ticket.
           </p>
         </section>
       </div>

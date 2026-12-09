@@ -51,12 +51,12 @@ defineExpose({ focus: () => textarea.value?.focus() })
       class="form-control max-h-40 min-h-16 resize-none [field-sizing:content] max-sm:max-h-28"
       :maxlength="MAX_LENGTH"
       :aria-describedby="`${id}-hint`"
-      placeholder="Reply to the customer or add an internal note"
+      placeholder="Add a comment to this ticket"
       @keydown.enter.ctrl.exact.prevent="submit"
       @keydown.enter.meta.exact.prevent="submit"
     />
     <p v-if="draftedBy" class="mt-1.5 text-label text-ink-subtle">
-      Drafted by {{ draftedBy === 'model' ? 'the language model' : 'built-in rules' }}. Review before sending.
+      Drafted by {{ draftedBy === 'model' ? 'the language model' : 'built-in rules' }}. Review and edit before posting.
     </p>
     <p v-if="reply.error.value" role="alert" class="mt-1.5 text-label text-breach">{{ reply.error.value }}</p>
     <div class="mt-2 flex items-center gap-3">
@@ -67,7 +67,7 @@ defineExpose({ focus: () => textarea.value?.focus() })
       <p :id="`${id}-hint`" class="ml-auto min-w-0 truncate text-right text-label text-ink-subtle max-sm:sr-only">
         As {{ author }}
         <span v-if="body.length >= COUNTER_FROM"> · {{ MAX_LENGTH - body.length }} characters left</span>
-        · <kbd class="kbd">Ctrl</kbd> <kbd class="kbd">Enter</kbd> to send
+        · <kbd class="kbd">Ctrl</kbd> <kbd class="kbd">Enter</kbd> to post
       </p>
       <BaseButton type="submit" variant="primary" size="sm" class="max-sm:ml-auto" :loading="sending" :disabled="!canSend">
         Comment

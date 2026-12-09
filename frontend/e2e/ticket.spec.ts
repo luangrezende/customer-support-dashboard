@@ -279,7 +279,7 @@ test.describe('ticket detail', () => {
 
     await drawer.getByLabel('Add a comment').fill('First line.')
     await drawer.getByRole('button', { name: 'Draft reply' }).click()
-    await expect(drawer.getByText('Drafted by built-in rules. Review before sending.')).toBeVisible()
+    await expect(drawer.getByText('Drafted by built-in rules. Review and edit before posting.')).toBeVisible()
     await expect(drawer.getByLabel('Add a comment')).toHaveValue(/^First line\.\n\nHi Taylor,/)
   })
 })
