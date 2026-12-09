@@ -8,7 +8,7 @@ namespace SupportDesk.Api.Controllers;
 [ApiController]
 [Route("api/tickets")]
 [ProducesErrorResponseType(typeof(ProblemDetails))]
-public sealed class TicketsController(ITicketService tickets) : ControllerBase
+public sealed class TicketsController(ITicketService tickets, ILogger<TicketsController> logger) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<TicketPage>(StatusCodes.Status200OK)]
@@ -50,8 +50,18 @@ public sealed class TicketsController(ITicketService tickets) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(int id, [FromQuery] int? version, CancellationToken cancellationToken) =>
-        this.ToNoContent(await tickets.DeleteAsync(id, version, cancellationToken));
+    [RequireActor]
+    public async Task<IActionResult> Delete(int id, [FromQuery] int? version, CancellationToken cancellationToken)
+    {
+        var result = await tickets.DeleteAsync(id, version, cancellationToken);
+        if (result.IsSuccess && logger.IsEnabled(LogLevel.Information))
+        {
+            // The ticket's history goes with it, so the log is the only record of who removed it.
+            logger.LogInformation("Ticket {TicketId} deleted by {Actor}", id, Request.GetActor());
+        }
+
+        return this.ToNoContent(result);
+    }
 
     [HttpPost("bulk")]
     [ProducesResponseType<BulkUpdateResult>(StatusCodes.Status200OK)]
