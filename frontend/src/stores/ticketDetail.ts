@@ -2,13 +2,11 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, asApiError, isAbortError, userMessage } from '@/api/http'
 import { ticketsApi } from '@/api/tickets'
+import { ticketNumber } from '@/lib/ticketMeta'
 import type { TicketChanges, TicketDetail } from '@/types/ticket'
-import type { LoadStatus } from './tickets'
 import { useSessionStore } from './session'
-import { useTicketsStore } from './tickets'
+import { createLatestRequest, useTicketsStore, type LoadStatus } from './tickets'
 import { useToastStore } from './toasts'
-
-export const CONFLICT_MESSAGE = 'Someone else changed this ticket. Showing the latest version.'
 
 interface PendingChange {
   key: number
@@ -22,7 +20,7 @@ export type SaveResult = { ok: true } | { ok: false; error: ApiError }
  *
  * `confirmed` is the last state the server returned; `ticket` is what the UI shows: `confirmed`
  * with the optimistic changes still on the wire laid on top. Rolling back a failed change is then
- * just dropping it from `pending`, which also keeps later successful changes intact.
+ * just dropping it from `pending`, which keeps later successful changes intact.
  */
 export const useTicketDetailStore = defineStore('ticketDetail', () => {
   const tickets = useTicketsStore()
@@ -34,16 +32,16 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
   const pending = ref<PendingChange[]>([])
   const status = ref<LoadStatus>('idle')
   const error = ref<ApiError | null>(null)
+  /** Set when a save hit a newer version; the user decides when to reload. */
+  const conflict = ref(false)
   const savingCount = ref(0)
   const commentDraft = ref('')
   const commentSaving = ref(false)
 
-  let loading: AbortController | null = null
+  const detailRequest = createLatestRequest()
+  // One chain per ticket: each save waits for the previous one and sends the version it returned.
+  const queues = new Map<number, Promise<unknown>>()
   let nextKey = 1
-  // Saves run one at a time so each PATCH carries the version returned by the previous one.
-  let saveQueue: Promise<unknown> = Promise.resolve()
-  // Bumped on a conflict so saves queued behind it, built on stale data, are dropped.
-  let generation = 0
 
   const ticket = computed<TicketDetail | null>(() => {
     if (!confirmed.value) return null
@@ -55,18 +53,28 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
     if (ticketId.value === id && status.value !== 'error') return
     reset()
     ticketId.value = id
-    status.value = 'loading'
-    const controller = new AbortController()
-    loading = controller
+    await fetchDetail(id, { quiet: false })
+  }
+
+  /** Quiet fetches keep the current view on screen until the fresh copy arrives. */
+  async function fetchDetail(id: number, { quiet }: { quiet: boolean }): Promise<void> {
+    const request = detailRequest.start()
+    if (!quiet) status.value = 'loading'
     try {
-      confirmed.value = await ticketsApi.get(id, controller.signal)
+      const fresh = await ticketsApi.get(id, request.signal)
+      if (!request.isCurrent() || ticketId.value !== id) return
+      confirmed.value = fresh
       status.value = 'ready'
+      error.value = null
+      tickets.syncFromDetail(fresh)
     } catch (caught) {
-      if (isAbortError(caught)) return
-      error.value = asApiError(caught)
-      status.value = 'error'
-    } finally {
-      if (loading === controller) loading = null
+      if (isAbortError(caught) || !request.isCurrent()) return
+      if (quiet) {
+        toasts.error(userMessage(caught))
+      } else {
+        error.value = asApiError(caught)
+        status.value = 'error'
+      }
     }
   }
 
@@ -75,30 +83,22 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
   }
 
   function reset(): void {
-    loading?.abort()
-    loading = null
+    detailRequest.cancel()
     ticketId.value = null
     confirmed.value = null
     pending.value = []
     error.value = null
+    conflict.value = false
     status.value = 'idle'
     commentDraft.value = ''
   }
 
-  /** Refetches quietly, keeping the current view on screen until the fresh copy arrives. */
-  async function refresh(): Promise<void> {
-    const id = ticketId.value
-    if (id === null) return
-    try {
-      const fresh = await ticketsApi.get(id)
-      // A save that finished meanwhile may already hold a newer version than this read.
-      if (ticketId.value === id && (!confirmed.value || fresh.version >= confirmed.value.version)) {
-        confirmed.value = fresh
-        tickets.syncFromDetail(fresh)
-      }
-    } catch (caught) {
-      toasts.error(userMessage(caught))
-    }
+  /** Discards unsaved optimistic state and shows the server's latest version. */
+  async function reload(): Promise<void> {
+    if (ticketId.value === null) return
+    pending.value = []
+    conflict.value = false
+    await fetchDetail(ticketId.value, { quiet: true })
   }
 
   /**
@@ -115,17 +115,20 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
       pending.value = [...pending.value, change]
       syncRow()
     }
-    const queuedIn = generation
-    const result = saveQueue.then(() => send(id, change, queuedIn, options.optimistic))
-    saveQueue = result
+    const previous = queues.get(id) ?? Promise.resolve()
+    const result = previous.then(() => send(id, change, options.optimistic))
+    queues.set(id, result)
+    void result.then(() => {
+      if (queues.get(id) === result) queues.delete(id)
+    })
     return result
   }
 
-  async function send(id: number, change: PendingChange, queuedIn: number, optimistic: boolean): Promise<SaveResult> {
-    const version = queuedIn === generation ? versionOf(id) : undefined
+  async function send(id: number, change: PendingChange, optimistic: boolean): Promise<SaveResult> {
+    const version = versionOf(id)
     if (version === undefined) {
       drop(change)
-      return { ok: false, error: new ApiError(409, 'TICKET_VERSION_CONFLICT', CONFLICT_MESSAGE) }
+      return { ok: false, error: new ApiError(404, 'TICKET_NOT_FOUND', 'The ticket is no longer loaded.') }
     }
     savingCount.value++
     try {
@@ -138,13 +141,10 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
       const failure = asApiError(caught)
       drop(change)
       const stillOpen = ticketId.value === id
-      if (failure.code === 'TICKET_VERSION_CONFLICT') {
-        toasts.info(CONFLICT_MESSAGE)
-        if (stillOpen) {
-          generation++
-          pending.value = []
-          await refresh()
-        }
+      if (failure.isConflict && stillOpen) {
+        conflict.value = true
+      } else if (failure.isConflict) {
+        toasts.error(`${ticketNumber(id)} changed elsewhere, so your edit was not saved.`)
       } else if (optimistic) {
         toasts.error(`Could not save the change. ${userMessage(failure)}`)
       }
@@ -172,18 +172,24 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
 
   async function remove(): Promise<boolean> {
     const id = ticketId.value
-    if (id === null) return false
+    const version = confirmed.value?.version
+    if (id === null || version === undefined) return false
     try {
-      await ticketsApi.remove(id)
+      await ticketsApi.remove(id, version)
     } catch (caught) {
-      if (asApiError(caught).code !== 'TICKET_NOT_FOUND') {
-        toasts.error(userMessage(caught))
+      const failure = asApiError(caught)
+      if (failure.isConflict) {
+        conflict.value = true
+        return false
+      }
+      if (failure.code !== 'TICKET_NOT_FOUND') {
+        toasts.error(userMessage(failure))
         return false
       }
     }
     tickets.removeItem(id)
     void tickets.loadOverview()
-    toasts.success(`Ticket #${id} deleted.`)
+    toasts.success(`Ticket ${ticketNumber(id)} deleted.`)
     return true
   }
 
@@ -198,8 +204,8 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
         confirmed.value = { ...confirmed.value, comments: [...confirmed.value.comments, comment] }
         commentDraft.value = ''
         syncRow()
-        // Picks up the history entry, timestamps and version the server wrote alongside the comment.
-        void refresh()
+        // Picks up the history entry and timestamps the server wrote alongside the comment.
+        if (pending.value.length === 0) void fetchDetail(id, { quiet: true })
       }
       return true
     } catch (caught) {
@@ -215,12 +221,13 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
     ticket,
     status,
     error,
+    conflict,
     saving,
     commentDraft,
     commentSaving,
     open,
     close,
-    refresh,
+    reload,
     save,
     remove,
     addComment,
@@ -228,9 +235,8 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
 })
 
 function applyChanges(ticket: TicketDetail, changes: TicketChanges): TicketDetail {
-  const { assignee, customerName, customerEmail, ...rest } = changes
+  const { customerName, customerEmail, ...rest } = changes
   const next: TicketDetail = { ...ticket, ...rest }
-  if (assignee !== undefined) next.assignee = assignee || null
   if (customerName !== undefined) next.customerName = customerName || null
   if (customerEmail !== undefined) next.customerEmail = customerEmail || null
   return next

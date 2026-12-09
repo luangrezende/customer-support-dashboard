@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultQuery } from '@/lib/ticketQuery'
 import { deferred, json, makeDetail, makeSummary, page, problem, recorded } from '@/test/fixtures'
-import { CONFLICT_MESSAGE, useTicketDetailStore } from './ticketDetail'
+import { useTicketDetailStore } from './ticketDetail'
 import { useTicketsStore } from './tickets'
 import { useToastStore } from './toasts'
 
@@ -14,7 +14,7 @@ describe('ticket detail store', () => {
     fetchMock.mockReset()
     vi.stubGlobal('fetch', fetchMock)
 
-    fetchMock.mockResolvedValueOnce(json(page([makeSummary()])))
+    fetchMock.mockResolvedValueOnce(json(page([makeSummary(), makeSummary({ id: 1002, version: 4 })])))
     await useTicketsStore().setQuery(createDefaultQuery())
     fetchMock.mockResolvedValueOnce(json(makeDetail()))
     await useTicketDetailStore().open(1001)
@@ -44,7 +44,15 @@ describe('ticket detail store', () => {
     })
     expect(detail.ticket?.version).toBe(2)
     expect(list.items[0]?.version).toBe(2)
-    expect(detail.saving).toBe(false)
+  })
+
+  it('sends null, never an empty string, to unassign', async () => {
+    const detail = useTicketDetailStore()
+    fetchMock.mockResolvedValueOnce(json(makeDetail({ version: 2 })))
+
+    await detail.save({ assignee: null }, { optimistic: true })
+
+    expect(recorded(fetchMock.mock.calls[0]!).body).toEqual({ version: 1, assignee: null })
   })
 
   it('rolls back the field and the list row when the save fails', async () => {
@@ -60,34 +68,102 @@ describe('ticket detail store', () => {
     expect(useToastStore().toasts.at(-1)?.tone).toBe('error')
   })
 
-  it('rolls back only the failed change when several are in flight', async () => {
-    const detail = useTicketDetailStore()
-    fetchMock
-      .mockResolvedValueOnce(json(makeDetail({ status: 'InProgress', version: 2 })))
-      .mockResolvedValueOnce(problem(400, { title: 'Invalid', code: 'VALIDATION_FAILED' }))
+  describe('per-ticket mutation queue', () => {
+    it('waits for the previous save and sends the version it returned', async () => {
+      const detail = useTicketDetailStore()
+      const first = deferred<Response>()
+      fetchMock.mockReturnValueOnce(first.promise).mockResolvedValueOnce(json(makeDetail({ priority: 'Low', version: 3 })))
 
-    const first = detail.save({ status: 'InProgress' }, { optimistic: true })
-    const second = detail.save({ category: 'Billing' }, { optimistic: true })
-    expect(detail.ticket).toMatchObject({ status: 'InProgress', category: 'Billing' })
-    await Promise.all([first, second])
+      const saveStatus = detail.save({ status: 'InProgress' }, { optimistic: true })
+      const savePriority = detail.save({ priority: 'Low' }, { optimistic: true })
+      await Promise.resolve()
 
-    expect(recorded(fetchMock.mock.calls[1]!).body).toMatchObject({ version: 2, category: 'Billing' })
-    expect(detail.ticket).toMatchObject({ status: 'InProgress', category: 'Account', version: 2 })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(detail.ticket).toMatchObject({ status: 'InProgress', priority: 'Low' })
+
+      first.resolve(json(makeDetail({ status: 'InProgress', version: 2 })))
+      await Promise.all([saveStatus, savePriority])
+
+      expect(recorded(fetchMock.mock.calls[1]!).body).toEqual({ version: 2, priority: 'Low' })
+      expect(detail.ticket?.version).toBe(3)
+    })
+
+    it('rolls back only the failed change', async () => {
+      const detail = useTicketDetailStore()
+      fetchMock
+        .mockResolvedValueOnce(json(makeDetail({ status: 'InProgress', version: 2 })))
+        .mockResolvedValueOnce(problem(400, { title: 'Invalid', code: 'VALIDATION_FAILED' }))
+
+      await Promise.all([
+        detail.save({ status: 'InProgress' }, { optimistic: true }),
+        detail.save({ category: 'Billing' }, { optimistic: true }),
+      ])
+
+      expect(detail.ticket).toMatchObject({ status: 'InProgress', category: 'Account', version: 2 })
+    })
+
+    it('does not hold up saves for a different ticket', async () => {
+      const detail = useTicketDetailStore()
+      const slow = deferred<Response>()
+      fetchMock.mockReturnValueOnce(slow.promise)
+      const pendingSave = detail.save({ status: 'Resolved' }, { optimistic: true })
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+      fetchMock.mockResolvedValueOnce(json(makeDetail({ id: 1002, version: 4 })))
+      await detail.open(1002)
+      fetchMock.mockResolvedValueOnce(json(makeDetail({ id: 1002, priority: 'Low', version: 5 })))
+      await detail.save({ priority: 'Low' }, { optimistic: true })
+
+      expect(recorded(fetchMock.mock.calls[2]!)).toMatchObject({ url: '/api/tickets/1002', body: { version: 4 } })
+      slow.resolve(json(makeDetail({ status: 'Resolved', version: 2 })))
+      await pendingSave
+      expect(useTicketsStore().items[0]).toMatchObject({ status: 'Resolved', version: 2 })
+    })
   })
 
-  it('reloads the latest version and tells the user on a version conflict', async () => {
+  it('flags a version conflict, rolls back and waits for the user to reload', async () => {
     const detail = useTicketDetailStore()
-    fetchMock
-      .mockResolvedValueOnce(problem(409, { title: 'Conflict', code: 'TICKET_VERSION_CONFLICT' }))
-      .mockResolvedValueOnce(json(makeDetail({ status: 'Resolved', assignee: 'Chloe Martin', version: 5 })))
+    fetchMock.mockResolvedValueOnce(
+      problem(409, { title: 'Conflict', code: 'TICKET_VERSION_CONFLICT', currentVersion: 5 }),
+    )
 
     const result = await detail.save({ status: 'InProgress' }, { optimistic: true })
 
     expect(result).toMatchObject({ ok: false, error: { code: 'TICKET_VERSION_CONFLICT' } })
-    expect(recorded(fetchMock.mock.calls[1]!)).toMatchObject({ method: 'GET', url: '/api/tickets/1001' })
-    expect(detail.ticket).toMatchObject({ status: 'Resolved', assignee: 'Chloe Martin', version: 5 })
+    expect(detail.conflict).toBe(true)
+    expect(detail.ticket?.status).toBe('Open')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fetchMock.mockResolvedValueOnce(json(makeDetail({ status: 'Resolved', version: 5 })))
+    await detail.reload()
+
+    expect(detail.conflict).toBe(false)
+    expect(detail.ticket).toMatchObject({ status: 'Resolved', version: 5 })
     expect(useTicketsStore().items[0]).toMatchObject({ status: 'Resolved', version: 5 })
-    expect(useToastStore().toasts.at(-1)).toMatchObject({ tone: 'info', message: CONFLICT_MESSAGE })
+  })
+
+  it('ignores a detail response that arrives after another ticket was opened', async () => {
+    const detail = useTicketDetailStore()
+    detail.close()
+    const slow = deferred<Response>()
+    fetchMock.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(json(makeDetail({ id: 1002, title: 'Second' })))
+
+    const first = detail.open(1001)
+    await detail.open(1002)
+    slow.resolve(json(makeDetail({ title: 'First' })))
+    await first
+
+    expect(detail.ticket?.title).toBe('Second')
+  })
+
+  it('deletes with the current version', async () => {
+    const detail = useTicketDetailStore()
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValue(json({ open: 0 }))
+
+    await expect(detail.remove()).resolves.toBe(true)
+
+    expect(recorded(fetchMock.mock.calls[0]!)).toMatchObject({ method: 'DELETE', url: '/api/tickets/1001?version=1' })
+    expect(useTicketsStore().items.map((row) => row.id)).toEqual([1002])
   })
 
   it('hands validation errors back to a non-optimistic caller without a toast', async () => {
@@ -99,7 +175,6 @@ describe('ticket detail store', () => {
     const result = await detail.save({ title: 'Hi' }, { optimistic: false })
 
     expect(result).toMatchObject({ ok: false, error: { fieldErrors: { title: ['Too short.'] } } })
-    expect(detail.ticket?.title).toBe('Cannot log in after password reset')
     expect(useToastStore().toasts).toEqual([])
   })
 
@@ -110,7 +185,7 @@ describe('ticket detail store', () => {
       .mockResolvedValueOnce(
         json({ id: 7, ticketId: 1001, author: 'Support Manager', body: 'Looking into it', createdAt: '2026-03-10T10:00:00Z' }),
       )
-      .mockResolvedValue(json(makeDetail({ version: 2 })))
+      .mockReturnValue(new Promise(() => {}))
 
     await detail.addComment(detail.commentDraft)
 

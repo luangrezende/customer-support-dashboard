@@ -82,24 +82,66 @@ describe('tickets store', () => {
     expect(store.status).toBe('ready')
   })
 
-  it('applies a bulk change to the selection and refreshes the page and overview', async () => {
+  it('ignores a stale overview response that resolves after a newer one', async () => {
+    const store = useTicketsStore()
+    const stale = deferred<Response>()
+    fetchMock.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(json({ open: 9 }))
+
+    const first = store.loadOverview()
+    await store.loadOverview()
+    stale.resolve(json({ open: 1 }))
+    await first
+
+    expect(store.overview?.open).toBe(9)
+  })
+
+  it('sends the selected versions in a bulk change and replaces the rows it returns', async () => {
+    const store = useTicketsStore()
+    fetchMock.mockResolvedValueOnce(json(page([makeSummary({ version: 3 }), makeSummary({ id: 1002, version: 7 })])))
+    await store.setQuery(createDefaultQuery())
+    store.setPageSelected(true)
+
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/api/tickets/bulk'
+          ? json({ updated: [makeSummary({ assignee: null, version: 4 }), makeSummary({ id: 1002, assignee: null, version: 8 })] })
+          : json({ open: 0 }),
+      ),
+    )
+    const applied = await store.bulkUpdate({ assignee: null })
+
+    const bulkCall = fetchMock.mock.calls.map((call) => recorded(call)).find((call) => call.url === '/api/tickets/bulk')
+    expect(applied).toBe(true)
+    expect(bulkCall?.body).toEqual({
+      items: [
+        { id: 1001, version: 3 },
+        { id: 1002, version: 7 },
+      ],
+      assignee: null,
+    })
+    expect(store.items.map((ticket) => ticket.version)).toEqual([4, 8])
+    expect(useToastStore().toasts.at(-1)?.message).toBe('Updated 2 tickets.')
+  })
+
+  it('names the conflicting tickets and refetches when a bulk change is rejected', async () => {
     const store = useTicketsStore()
     fetchMock.mockResolvedValueOnce(json(page([makeSummary(), makeSummary({ id: 1002 })])))
     await store.setQuery(createDefaultQuery())
     store.setPageSelected(true)
 
-    fetchMock.mockImplementation((url: string) => {
-      if (url === '/api/tickets/bulk') return Promise.resolve(json({ updated: 2 }))
-      if (url === '/api/tickets/overview') return Promise.resolve(json({ open: 0 }))
-      return Promise.resolve(json(page([makeSummary({ status: 'Resolved' })])))
-    })
-    const applied = await store.bulkUpdate({ status: 'Resolved' })
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/api/tickets/bulk'
+          ? problem(409, { code: 'TICKET_VERSION_CONFLICT', title: 'Conflict', conflicts: [1002] })
+          : url === '/api/tickets/overview'
+            ? json({ open: 0 })
+            : json(page([makeSummary({ version: 2 })])),
+      ),
+    )
+    const applied = await store.bulkUpdate({ status: 'Closed' })
+    await vi.waitFor(() => expect(store.items[0]?.version).toBe(2))
 
-    const bulkCall = fetchMock.mock.calls.map((call) => recorded(call)).find((call) => call.url === '/api/tickets/bulk')
-    expect(applied).toBe(true)
-    expect(bulkCall?.body).toEqual({ ids: [1001, 1002], status: 'Resolved' })
-    expect(useToastStore().toasts.at(-1)?.message).toBe('Updated 2 tickets.')
-    expect(store.items[0]?.status).toBe('Resolved')
-    expect([...store.selectedIds]).toEqual([1001])
+    expect(applied).toBe(false)
+    expect(useToastStore().toasts.at(-1)?.message).toContain('#1002 changed since the list loaded')
   })
 })
