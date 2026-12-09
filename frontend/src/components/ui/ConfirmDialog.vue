@@ -24,7 +24,7 @@ const titleId = useId()
     <div class="p-5">
       <h2 :id="titleId" class="text-title font-semibold text-ink">{{ title }}</h2>
       <p class="mt-1.5 text-body text-ink-muted">{{ message }}</p>
-      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div class="mt-5 flex justify-end gap-2 max-sm:*:flex-1">
         <!-- The safe choice takes focus, so a stray Enter never destroys anything. -->
         <BaseButton autofocus @click="emit('cancel')">{{ cancelLabel ?? 'Cancel' }}</BaseButton>
         <BaseButton variant="danger" :loading="busy" @click="emit('confirm')">{{ confirmLabel }}</BaseButton>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Sparkles, X } from 'lucide-vue-next'
-import { computed, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { assistApi } from '@/api/assist'
 import AlertBox from '@/components/ui/AlertBox.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
@@ -11,6 +11,7 @@ import FormField from '@/components/ui/FormField.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import { useAsyncTask } from '@/composables/useAsyncTask'
 import { useDiscardGuard } from '@/composables/useDiscardGuard'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useRefreshHold } from '@/composables/useRefreshHold'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
@@ -39,7 +40,10 @@ const formError = ref<string | null>(null)
 const submitted = ref(false)
 const saving = ref(false)
 const form = useTemplateRef<HTMLFormElement>('form')
+const suggestionArea = useTemplateRef<HTMLElement>('suggestionArea')
 const suggestionId = useId()
+// On a touch screen focusing the title would raise the keyboard over half the form before anyone reads it.
+const finePointer = useMediaQuery('(pointer: fine)')
 
 const guard = useDiscardGuard(() => !isBlankForm(values))
 useRefreshHold(() => props.open)
@@ -73,8 +77,11 @@ const canSuggest = computed(
   () => values.title.trim().length >= TICKET_LIMITS.titleMin && values.description.trim().length > 0,
 )
 
-function suggest(): void {
-  void triage.run({ title: values.title.trim(), description: values.description.trim() })
+async function suggest(): Promise<void> {
+  await triage.run({ title: values.title.trim(), description: values.description.trim() })
+  // On a phone the answer lands below the fold; bring it into view without moving focus.
+  await nextTick()
+  suggestionArea.value?.scrollIntoView?.({ block: 'nearest' })
 }
 
 function applySuggestion(): void {
@@ -122,15 +129,15 @@ async function submit(): Promise<void> {
 
 <template>
   <AppDialog :open="open" labelledby="new-ticket-title" wide @close="requestClose">
-    <form ref="form" novalidate @submit.prevent="submit">
-      <header class="flex items-center justify-between gap-3 border-b border-line py-2.5 pr-3 pl-5">
+    <form ref="form" class="flex min-h-0 flex-1 flex-col" novalidate @submit.prevent="submit">
+      <header class="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2.5 pr-3 pl-5">
         <h2 id="new-ticket-title" class="text-heading font-semibold text-ink">New ticket</h2>
         <IconButton label="Close" tooltip="Close (Esc)" @click="requestClose">
           <X class="size-4" aria-hidden="true" />
         </IconButton>
       </header>
 
-      <div class="space-y-5 px-5 py-4">
+      <div class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
         <AlertBox v-if="formError" tone="danger">{{ formError }}</AlertBox>
         <TicketFormFields
           v-model:title="values.title"
@@ -139,7 +146,7 @@ async function submit(): Promise<void> {
           v-model:customer-email="values.customerEmail"
           :errors="errors"
           :description-rows="4"
-          autofocus-title
+          :autofocus-title="finePointer"
         />
 
         <div class="border-t border-line pt-4">
@@ -166,7 +173,7 @@ async function submit(): Promise<void> {
             </FormField>
             <BaseButton
               variant="ghost"
-              class="col-span-2 sm:col-span-1"
+              class="col-span-2 max-sm:justify-self-start sm:col-span-1"
               aria-label="Suggest priority and category"
               :aria-describedby="triage.data.value ? suggestionId : undefined"
               :title="canSuggest ? 'Suggest priority and category from the text' : 'Add a title and a description first'"
@@ -179,7 +186,7 @@ async function submit(): Promise<void> {
             </BaseButton>
           </div>
 
-          <div aria-live="polite">
+          <div ref="suggestionArea" aria-live="polite">
             <p v-if="triage.error.value" role="alert" class="mt-3 text-body text-breach">{{ triage.error.value }}</p>
             <div
               v-else-if="triage.data.value"
@@ -208,7 +215,7 @@ async function submit(): Promise<void> {
         </div>
       </div>
 
-      <footer class="flex flex-col-reverse gap-2 border-t border-line px-5 py-3 sm:flex-row sm:justify-end">
+      <footer class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3 max-sm:*:flex-1">
         <BaseButton :disabled="saving" @click="requestClose">Cancel</BaseButton>
         <BaseButton type="submit" variant="primary" :loading="saving">Create ticket</BaseButton>
       </footer>

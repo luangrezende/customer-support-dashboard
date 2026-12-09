@@ -10,7 +10,7 @@ npm run dev        # http://localhost:5173, proxies /api to http://localhost:508
 npm run test       # Vitest
 npm run typecheck  # vue-tsc
 npm run build      # type check + production build
-npm run e2e        # Playwright against a throwaway API + dev server; E2E_BASE_URL=https://host runs it against a deployed instance instead
+npm run e2e        # Playwright against a throwaway API + dev server; E2E_BASE_URL=https://host runs it against a deployed instance instead (raise its RateLimiting limits first)
 ```
 
 ## Structure

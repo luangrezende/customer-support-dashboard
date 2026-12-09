@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia'
 import { computed, useId, useTemplateRef } from 'vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import IconButton from '@/components/ui/IconButton.vue'
-import { usePopover } from '@/composables/usePopover'
+import { useFittedPanel, usePopover } from '@/composables/usePopover'
 import { AUTO_REFRESH_MS } from '@/composables/useAutoRefresh'
 import { usePreferencesStore } from '@/stores/preferences'
 
@@ -19,8 +19,12 @@ const panelId = useId()
 const { open, onFocusOut, onEscape } = usePopover(
   root,
   () => (trigger.value?.$el as HTMLElement | undefined) ?? null,
-  () => panel.value?.querySelector<HTMLElement>('input')?.focus(),
+  async () => {
+    if (await place()) panel.value?.querySelector<HTMLElement>('input')?.focus()
+  },
 )
+// On a phone the button sits near the left edge, so the panel is nudged back onto the screen.
+const { positionClass, positionStyle, place } = useFittedPanel(open, () => root.value, panel, () => ({ align: 'end' }))
 
 const refreshing = computed({
   get: () => !autoRefreshPaused.value,
@@ -57,7 +61,9 @@ const SHORTCUTS = [
       ref="panel"
       role="dialog"
       aria-label="Shortcuts and refresh"
-      class="absolute top-full right-0 z-30 mt-1 w-[min(20rem,calc(100vw-2rem))] rounded-panel border border-line bg-surface p-3 shadow-overlay"
+      class="z-30 w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-panel border border-line bg-surface p-3 shadow-overlay"
+      :class="positionClass"
+      :style="positionStyle"
     >
       <h2 class="text-body font-semibold text-ink">Keyboard shortcuts</h2>
       <BaseCheckbox v-model="shortcuts" label="Single-key shortcuts" />
