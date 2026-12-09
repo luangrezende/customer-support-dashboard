@@ -9,7 +9,20 @@ test.describe('mobile', () => {
     await expect(list.getByRole('listitem')).toHaveCount(25)
     await expect(page.getByRole('table', { name: 'Tickets', exact: true })).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link').first()).toBeVisible()
+    await expect(list.getByRole('button', { name: /^Actions for ticket #\d+$/ }).first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  })
+
+  test('folds Team & trend away until asked for', async ({ page }) => {
+    await page.goto('/')
+    const workload = page.getByRole('heading', { name: 'Team workload' })
+    await expect(workload).toBeHidden()
+
+    await page.getByText('Team & trend').click()
+    await expect(workload).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Team workload' })).toBeVisible()
   })
 
   test('opens the ticket drawer across the full width', async ({ page, tickets }) => {
