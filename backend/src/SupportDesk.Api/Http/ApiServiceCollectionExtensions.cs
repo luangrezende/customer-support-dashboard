@@ -1,6 +1,8 @@
+using System.IO.Compression;
 using System.Net;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 using SupportDesk.Api.Http;
 
 namespace SupportDesk.Api;
@@ -24,7 +26,7 @@ internal static class ApiServiceCollectionExtensions
                 options.InvalidModelStateResponseFactory = InvalidModelStateResponse.Create);
 
         services.Configure<JsonOptions>(options => ApiJson.Configure(options.SerializerOptions));
-        services.AddProblemDetails();
+        services.AddProblemDetails(options => options.CustomizeProblemDetails = ApiProblems.Complete);
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddOpenApi();
 
@@ -46,7 +48,19 @@ internal static class ApiServiceCollectionExtensions
                 options.KnownProxies.Add(IPAddress.Parse(proxy));
             }
         });
+        // Responses hold no secrets or tokens, so compressing them over HTTPS gives nothing away (no BREACH target).
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/problem+json", "text/javascript", "image/svg+xml"]);
+        });
+        services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
+        services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
+
         services.AddScoped<ActorFilter>();
+        services.AddHostedService<DemoRefreshService>();
         services.AddAssistRateLimiting();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 

@@ -57,7 +57,7 @@ public sealed class ActorApiTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unknown_actor_cannot_comment_or_update()
+    public async Task An_unknown_actor_cannot_comment_update_or_delete()
     {
         var ticket = await _client.CreateTicketAsync("Needs a reply");
         var id = (int)ticket["id"]!;
@@ -66,9 +66,13 @@ public sealed class ActorApiTests : IDisposable
         comment.Headers.Add("X-Actor", "Mallory");
         using var update = new HttpRequestMessage(HttpMethod.Patch, $"/api/tickets/{id}") { Content = ApiClient.Json("""{"version":1,"priority":"High"}""") };
         update.Headers.Add("X-Actor", "Mallory");
+        using var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/tickets/{id}?version=1");
+        delete.Headers.Add("X-Actor", "Mallory");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(comment)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(update)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(delete)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/api/tickets/{id}")).StatusCode);
     }
 
     private async Task<HttpResponseMessage> CreateAsync(string? actor)

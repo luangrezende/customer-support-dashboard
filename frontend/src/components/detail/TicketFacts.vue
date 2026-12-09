@@ -59,8 +59,8 @@ const term = 'text-body text-ink-subtle'
 </script>
 
 <template>
-  <dl class="grid gap-x-8 gap-y-0.5 sm:grid-cols-2" :aria-busy="disabled || undefined">
-    <div>
+  <div class="grid gap-x-8 gap-y-0.5 sm:grid-cols-2" :aria-busy="disabled || undefined">
+    <dl>
       <div :class="row">
         <dt :class="term"><label :for="ids.status">Status</label></dt>
         <dd class="min-w-0">
@@ -125,9 +125,9 @@ const term = 'text-body text-ink-subtle'
           </FactSelect>
         </dd>
       </div>
-    </div>
+    </dl>
 
-    <div class="max-sm:mt-1 max-sm:border-t max-sm:border-line max-sm:pt-1">
+    <dl class="max-sm:mt-1 max-sm:border-t max-sm:border-line max-sm:pt-1">
       <div :class="row" class="items-start py-1.5">
         <dt :class="term">Customer</dt>
         <dd class="min-w-0 text-body">
@@ -150,6 +150,6 @@ const term = 'text-body text-ink-subtle'
           <span class="text-ink-subtle"> · {{ formatRelativeTime(date.at, now) }}</span>
         </dd>
       </div>
-    </div>
-  </dl>
+    </dl>
+  </div>
 </template>

@@ -59,6 +59,31 @@ public sealed class SpaHostingApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_method_an_api_route_does_not_support_is_still_405_next_to_the_ui()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.PutAsync("/api/tickets/1", ApiClient.Json("{}"));
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Equal("METHOD_NOT_ALLOWED", (string?)(await response.ReadAsync())["code"]);
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/nope")]
+    [InlineData("POST", "/tickets/42")]
+    [InlineData("GET", "/missing.js")]
+    public async Task Only_page_loads_fall_back_to_the_ui(string method, string path)
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task The_api_still_answers_next_to_the_ui()
     {
         using var client = _factory.CreateClient();

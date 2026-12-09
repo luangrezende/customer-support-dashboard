@@ -44,6 +44,16 @@ public sealed class ValidatorTests
     }
 
     [Fact]
+    public void Create_limits_the_customer_name_as_it_will_be_stored()
+    {
+        var validator = new CreateTicketRequestValidator(Team);
+        var longest = new string('x', 100);
+
+        Assert.True(validator.Validate(ValidCreate() with { CustomerName = longest + "  " }).IsValid);
+        Assert.False(validator.Validate(ValidCreate() with { CustomerName = longest + "x" }).IsValid);
+    }
+
+    [Fact]
     public void Create_accepts_an_email_without_a_name_and_checks_its_format_when_present()
     {
         var validator = new CreateTicketRequestValidator(Team);

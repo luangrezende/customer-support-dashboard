@@ -5,8 +5,28 @@ import {
   fieldErrorsFromServer,
   formValuesFrom,
   isBlankForm,
+  lengthNotice,
   validateTicketForm,
 } from './ticketForm'
+
+describe('lengthNotice', () => {
+  it('stays quiet while the value is far from the limit', () => {
+    expect(lengthNotice('x'.repeat(50), 120)).toBeNull()
+  })
+
+  it('counts down close to the limit', () => {
+    expect(lengthNotice('x'.repeat(110), 120)).toEqual({ text: '10 characters left', over: false })
+    expect(lengthNotice('x'.repeat(119), 120)).toEqual({ text: '1 character left', over: false })
+  })
+
+  it('says how far past the limit a pasted value is instead of cutting it', () => {
+    expect(lengthNotice('x'.repeat(170), 120)).toEqual({ text: '50 characters over the limit', over: true })
+  })
+
+  it('measures the trimmed value, like validation', () => {
+    expect(lengthNotice(`  ${'x'.repeat(120)}  `, 120)).toEqual({ text: '0 characters left', over: false })
+  })
+})
 
 const valid = {
   title: 'Invoice shows the wrong VAT',

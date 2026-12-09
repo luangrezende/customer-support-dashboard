@@ -4,7 +4,7 @@
 
 A customer support dashboard for support managers. It shows what needs a response first, who is working on what, and which tickets are about to miss their SLA. Tickets can be updated without overwriting a teammate's change. The backend is an ASP.NET Core Web API and the frontend is a Vue 3 single-page app.
 
-**Live demo:** [customer-support-dashboard-production-e3c8026a.up.railway.app](https://customer-support-dashboard-production-e3c8026a.up.railway.app). It is a public sandbox with sample tickets: anyone with the link can change them, and they go back to the sample set on every deploy.
+**Live demo:** [customer-support-dashboard-production-e3c8026a.up.railway.app](https://customer-support-dashboard-production-e3c8026a.up.railway.app). It is a public sandbox with sample tickets: anyone with the link can change them. The sample set comes back, rebuilt around the current time, three hours after the last refresh once nobody has changed anything for 30 minutes, and on every deploy.
 
 ![Support Desk dashboard: summary band, team workload, 7-day trend and the ticket list with SLA bars](docs/screenshots/dashboard.png)
 
@@ -16,7 +16,7 @@ A customer support dashboard for support managers. It shows what needs a respons
   - Search across the title, description, customer name and customer email.
   - Every filter lives in the URL, so a filtered view can be bookmarked or shared.
 - **Summary band:** needs attention (split into breached, at risk and high priority with nobody assigned), unassigned, open backlog (open, in progress, high priority) and resolved today next to tickets created today. Every number opens the matching list.
-- **Needs attention queue:** active tickets that are breached, at risk, or high priority with nobody assigned, ordered by SLA due date.
+- **Needs attention queue:** active tickets that are breached, at risk, or high priority with nobody assigned, ordered by priority and then by SLA due date, so a late High ticket comes before a late Low one.
 - **Team workload:** each agent's active tickets, split into breached, at risk and on track. Clicking an agent filters the list to their tickets.
 - **7-day trend:** tickets created against tickets resolved, per day.
 - **Ticket drawer at `/tickets/:id`:**
@@ -43,7 +43,7 @@ A customer support dashboard for support managers. It shows what needs a respons
 
 | Ticket drawer with a summary | Needs attention queue |
 |---|---|
-| ![Ticket drawer: SLA bar, editable fields, summary with a suggested next step, activity and the comment box](docs/screenshots/ticket-detail.png) | ![Needs attention view: breached and at-risk tickets ordered by SLA due date](docs/screenshots/needs-attention.png) |
+| ![Ticket drawer: SLA bar, editable fields, summary with a suggested next step, activity and the comment box](docs/screenshots/ticket-detail.png) | ![Needs attention view: breached and at-risk tickets ordered by priority, then SLA due date](docs/screenshots/needs-attention.png) |
 | **New ticket with a triage suggestion** | **Phone layout** |
 | ![New ticket dialog with a suggested priority and category and the reason for it](docs/screenshots/new-ticket-triage.png) | <img src="docs/screenshots/mobile.png" alt="Dashboard on a 390 px phone: summary band and ticket cards" width="240"> |
 
@@ -99,9 +99,10 @@ Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details wi
 - `TICKET_VERSION_CONFLICT` (with `currentVersion`, or `conflicts` for bulk)
 - `UNKNOWN_ACTOR` (the `X-Actor` header names nobody on the team)
 - `RATE_LIMITED` (Assist only, with a `Retry-After` header)
-- `INTERNAL_ERROR` (with a `traceId`)
+- `INTERNAL_ERROR`
+- `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE` (unknown routes, wrong methods and bodies the API cannot read)
 
-Unknown routes and wrong methods answer with the same problem details shape.
+Every problem also carries the request path as `instance` and a `traceId` that matches the server logs.
 
 The person making a change is sent in the `X-Actor` header; the UI sets it from the "Acting as" picker. Writes accept only the Support Manager or a team member, and a missing header means the Support Manager.
 
@@ -158,18 +159,19 @@ frontend/
   - An empty string is rejected.
   - This keeps a status change from rewriting fields the user never touched.
 - **Optimistic concurrency** instead of locks. Two managers rarely edit the same ticket. When they do, the second one sees a clear message and reloads, and nothing is lost.
+  - Comments do not change the ticket's version or its last update, so posting a comment never turns a teammate's open edit into a conflict. New comments show in the comment count and the activity timeline.
 - **SLA rules:**
   - The due date is set from the priority when the ticket is created.
   - Raising the priority can bring the due date closer; lowering it never pushes it out.
   - Once a ticket is resolved or closed its due date is frozen, so a met SLA cannot turn into a breach later.
-  - Reopening keeps the original due date.
+  - Reopening keeps the original due date, unless the priority was raised while the ticket was closed; then the higher priority's target applies.
   - "At risk" means the last 25% of the ticket's own window.
 - **Time:** stored in UTC and shown in the browser's local time. "Created today" and "Resolved today" count UTC days.
 - **Frontend state:**
   - The URL owns filters, sorting, paging and the open ticket.
   - Pinia holds what the server returned.
   - Responses that arrive out of order are dropped.
-  - After every change the list and the summary are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible.
+  - After every change the list and the summary are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible. The refresh can be paused from the keyboard menu in the header.
 - **Assist safety:**
   - Ticket text is sent as data inside a JSON payload. The prompt treats it as untrusted, never as instructions.
   - Emails, phone numbers, card numbers, credentials and the customer name are masked before anything leaves the server. The masking is best effort, not anonymization.
@@ -183,11 +185,11 @@ frontend/
 - **Team workload and 7-day trend:** they answer "who can take this ticket?" and "are we keeping up?" without leaving the page.
 - **Summary numbers that open filtered lists:** every number on the page is one click from the tickets behind it.
 - **Protection against overwriting changes:** the first thing that goes wrong when several people work the same queue.
-- **Bulk changes:** closing or reassigning tickets one by one is the slowest part of a morning clean-up.
+- **Bulk changes:** closing or reassigning tickets one by one is the slowest part of a morning clean-up. The confirmation toast offers Undo for 10 seconds; a ticket someone changed in between is left alone.
 - **Assist:** summaries and reply drafts save time on long threads, and triage hints keep new tickets consistent. Assist works without a key and never acts on its own.
 - **Deep links and URL state:** a manager can send "these tickets" or "this ticket" to a teammate.
 - **Keyboard and accessibility:**
-  - Shortcuts: `/` search, `N` new ticket, `Esc` close.
+  - Shortcuts: `/` search, `N` new ticket, `Esc` close. The single-key ones can be turned off from the keyboard menu in the header; `Esc` always works.
   - Focus returns to where it was after closing a dialog or the drawer.
   - Unsaved edits are not lost by accident.
   - Below 1024 px wide the table becomes a card list.
@@ -197,11 +199,17 @@ frontend/
 
 Already in place:
 - **Environment-aware start-up:** outside Development the API sends HSTS, redirects to HTTPS, reads `X-Forwarded-*` from known proxies only, hides the API docs, seeds sample data only when `Seeding:Enabled` is set, and refuses `--reset-db`.
-- **Defensive HTTP surface:** `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every response, request bodies capped at 256 KB, and problem details for every error, including unknown routes.
+- **Defensive HTTP surface:**
+  - `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a `Permissions-Policy` on every response.
+  - A same-origin `Content-Security-Policy` outside Development; the built UI has no inline script or style, so nothing needs `unsafe-inline`.
+  - `Cache-Control: no-store` on API responses, which carry customer data.
+  - Request bodies capped at 256 KB, no `Server` header, and problem details for every error, including unknown routes.
+  - CORS allows the Vite dev server only in Development; in production the UI is served from the same origin.
+- **Compression:** Brotli or gzip for JSON, HTML, JavaScript and CSS.
 - **Health and configuration:** `GET /health` checks the database, and invalid Assist settings stop the API at start-up instead of failing on the first request.
 - **Cost control:** Assist is rate limited per client address.
 - **Resilience in the UI:** requests time out after 15 s (30 s for Assist) with a retryable error, and a team list that failed to load is retried on the next refresh.
-- **One container:** the root `Dockerfile` builds the UI and the API into one image. The API serves the UI from `wwwroot`, sends app routes such as `/tickets/42` to it, and caches the fingerprinted assets for a year. The image listens on `$PORT` (default 8080), keeps the SQLite file in `/data`, seeds sample tickets and runs Assist on the rules engine. The live demo runs this image on Railway.
+- **One container:** the root `Dockerfile` builds the UI and the API into one image. The API serves the UI from `wwwroot`, sends app routes such as `/tickets/42` to it, and caches the fingerprinted assets for a year. The image listens on `$PORT` (default 8080), keeps the SQLite file in `/data`, seeds sample tickets, refreshes them when they go stale (`Demo:RefreshAfterHours`) and runs Assist on the rules engine. The live demo runs this image on Railway.
 
 ```console
 docker build -t supportdesk .
@@ -214,7 +222,7 @@ docker run --rm -p 8080:8080 supportdesk         # http://localhost:8080
   - Sign-in, roles and per-team queues.
   - Live updates over SignalR instead of a one-minute refresh.
   - SLA business hours and a "waiting on customer" state that pauses the clock.
-  - Server-side undo with explicit rules for what can be reverted.
+  - Server-side undo. Bulk undo today sends the old values back from the browser, so it cannot lengthen a due date that a priority raise shortened, nor restore a ticket's original resolved time.
   - Assist evaluation against a labelled set of real tickets, with prompt versions tracked in the results.
 - **Production:**
   - Sign-in with OpenID Connect replacing the `X-Actor` header, with authorization on every write and on reading customer data.
@@ -236,16 +244,18 @@ npm run e2e                                          # Playwright, starts its ow
 npm run build                                        # production build
 ```
 
-The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`.
+The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`. To run it against a deployed instance instead, set `E2E_BASE_URL=https://host`; the tests change data there.
 
 Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with development overrides in `appsettings.Development.json`:
 
 | Setting | Default | Purpose |
 |---|---|---|
 | `ConnectionStrings:SupportDesk` | `Data Source=supportdesk.db` | SQLite file |
-| `Cors:AllowedOrigins` | `http://localhost:5173` | Allowed UI origin |
+| `Cors:AllowedOrigins` | none (`http://localhost:5173` in `appsettings.Development.json`) | Extra origins allowed to call the API; the bundled UI is same-origin |
 | `Seeding:Enabled` | `false` (`true` in `appsettings.Development.json`) | Seed sample tickets on first start |
 | `Seeding:ResetOnStart` | `false` | Drop and reseed the database on start (Development only, like `--reset-db`) |
+| `Demo:RefreshAfterHours` | `0` (off; `3` in the container image) | Put a fresh sample set back once the seed is this old; only acts when `Seeding:Enabled` is on |
+| `Demo:QuietMinutes` | `30` | The refresh waits until nothing has changed for this long |
 | `Assist:Mode` | `Auto` | `Auto` uses the model when `ANTHROPIC_API_KEY` is set; `Model` or `Rules` force one |
 | `Assist:Model` | `claude-opus-5-5` | Model used when Assist runs on the model |
 | `Assist:TimeoutSeconds` | `12` | Hard limit for one Assist call before falling back to rules (1-120) |

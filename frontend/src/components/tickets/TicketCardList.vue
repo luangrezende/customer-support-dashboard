@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import TicketRowMenu, { type RowAction } from '@/components/tickets/TicketRowMenu.vue'
+import AssigneeLabel from '@/components/ui/AssigneeLabel.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import Chip from '@/components/ui/Chip.vue'
 import PriorityLabel from '@/components/ui/PriorityLabel.vue'
 import SlaBadge from '@/components/ui/SlaBadge.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { ticketNumber } from '@/lib/ticketMeta'
 import { attentionReason } from '@/lib/ticketQuery'
 import type { TicketSummary } from '@/types/ticket'
@@ -61,10 +61,7 @@ function cardClass(ticket: TicketSummary): string {
         <SlaBadge :created-at="ticket.createdAt" :due-at="ticket.dueAt" :resolved-at="ticket.resolvedAt" :now="now" />
         <PriorityLabel :priority="ticket.priority" />
         <StatusBadge :status="ticket.status" />
-        <span class="ml-auto inline-flex items-center" :title="ticket.assignee ?? 'Unassigned'">
-          <UserAvatar :name="ticket.assignee" size="sm" />
-          <span class="sr-only">{{ ticket.assignee ?? 'Unassigned' }}</span>
-        </span>
+        <AssigneeLabel :name="ticket.assignee" class="ml-auto max-w-[45%]" />
         <Chip v-if="attention && attentionReason(ticket)" :tone="REASON_TONES[attentionReason(ticket)!]" class="basis-auto">
           {{ attentionReason(ticket) }}
         </Chip>

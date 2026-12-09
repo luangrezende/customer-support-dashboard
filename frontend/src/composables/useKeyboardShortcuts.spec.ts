@@ -46,6 +46,26 @@ describe('useKeyboardShortcuts', () => {
     wrapper.unmount()
   })
 
+  it('ignores single-key shortcuts while they are turned off, but keeps Escape', () => {
+    const letter = vi.fn()
+    const escape = vi.fn()
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useKeyboardShortcuts({ n: letter, Escape: escape }, { enabled: () => false })
+          return () => null
+        },
+      }),
+    )
+
+    press({ key: 'n' })
+    press({ key: 'Escape' })
+
+    expect(letter).not.toHaveBeenCalled()
+    expect(escape).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it('ignores presses inside an input', () => {
     const handler = vi.fn()
     const wrapper = mountShortcuts(handler)

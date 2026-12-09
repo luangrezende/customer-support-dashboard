@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import { ApiError, asApiError, isAbortError, userMessage, type ApiErrorCode } from '@/api/http'
 import { ticketsApi } from '@/api/tickets'
+import { describeTeammateChanges, remainingChanges } from '@/lib/conflict'
 import { ticketNumber } from '@/lib/ticketMeta'
 import type { TicketChanges, TicketDetail } from '@/types/ticket'
 import { createLatestRequest, useTicketsStore, type LoadStatus } from './tickets'
@@ -12,7 +13,13 @@ interface PendingChange {
   changes: TicketChanges
 }
 
-export type SaveResult = { ok: true } | { ok: false; error: ApiError }
+export interface ConflictNotice {
+  text: string
+  /** The rejected change minus whatever the new version already has; null when there is nothing to apply again. */
+  retry: TicketChanges | null
+}
+
+export type SaveResult ={ ok: true } | { ok: false; error: ApiError }
 
 function failed(status: number, code: ApiErrorCode, message: string): SaveResult {
   return { ok: false, error: new ApiError(status, code, message) }
@@ -36,6 +43,10 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
   const error = ref<ApiError | null>(null)
   /** Set when a write hit a newer version; editing stays off until the user reloads. */
   const conflict = ref(false)
+  /** What the last reload found a teammate had changed, and the rejected inline change that can be applied again. */
+  const notice = ref<ConflictNotice | null>(null)
+  /** The inline change a conflict rolled back; the edit form keeps its own text, so it is not recorded here. */
+  let rejected: TicketChanges | null = null
   const commentDraft = ref('')
   const commentSaving = ref(false)
 
@@ -106,16 +117,33 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
     pending.value = null
     error.value = null
     conflict.value = false
+    notice.value = null
+    rejected = null
     status.value = 'idle'
     commentDraft.value = ''
   }
 
-  /** Shows the server's latest version; the conflict clears only once that copy has loaded. */
+  /**
+   * Shows the server's latest version; the conflict clears only once that copy has loaded. The
+   * notice tells what changed meanwhile and offers the rejected inline change again.
+   */
   async function reload(): Promise<void> {
     const id = ticketId.value
+    const stale = confirmed.value
     if (id === null) return
     pending.value = null
-    if (await fetchDetail(id, { quiet: true })) conflict.value = false
+    if (!(await fetchDetail(id, { quiet: true }))) return
+    conflict.value = false
+    const fresh = confirmed.value
+    if (stale && fresh) {
+      const retry = rejected ? remainingChanges(rejected, fresh) : null
+      notice.value = { text: describeTeammateChanges(stale, fresh) ?? 'A teammate updated this ticket.', retry }
+    }
+    rejected = null
+  }
+
+  function dismissNotice(): void {
+    notice.value = null
   }
 
   /** Puts a ticket on the write lock and joins the list's refetch bookkeeping. */
@@ -157,8 +185,10 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
       const updated = await ticketsApi.update(id, { version, ...change.changes })
       listStale = true
       dropPending(change)
-      if (ticketId.value === id) accept(updated)
-      else tickets.syncFromDetail(updated)
+      if (ticketId.value === id) {
+        accept(updated)
+        notice.value = null
+      } else tickets.syncFromDetail(updated)
       return { ok: true }
     } catch (caught) {
       const failure = asApiError(caught)
@@ -166,8 +196,11 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
       const stillOpen = ticketId.value === id
       if (failure.isConflict) {
         listStale = true
-        if (stillOpen) conflict.value = true
-        else toasts.error(`${ticketNumber(id)} changed elsewhere, so your edit was not saved.`)
+        if (stillOpen) {
+          conflict.value = true
+          notice.value = null
+          rejected = optimistic ? change.changes : null
+        } else toasts.error(`${ticketNumber(id)} changed elsewhere, so your edit was not saved.`)
       } else if (optimistic) {
         listStale = true
         toasts.error(`Could not save the change. ${userMessage(failure)}`)
@@ -232,6 +265,7 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
       if (session === drawerSession && confirmed.value) {
         confirmed.value = { ...confirmed.value, comments: [...confirmed.value.comments, comment] }
         commentDraft.value = ''
+        toasts.success('Comment posted.')
         syncRow()
         void fetchDetail(id, { quiet: true })
       }
@@ -251,6 +285,7 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
     status,
     error,
     conflict,
+    notice,
     saving,
     locked,
     commentDraft,
@@ -258,6 +293,7 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
     open,
     close,
     reload,
+    dismissNotice,
     save,
     remove,
     addComment,

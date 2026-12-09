@@ -12,9 +12,7 @@ public sealed class CreateTicketRequestValidator : AbstractValidator<CreateTicke
         RuleFor(x => x.Title).HasTrimmedLength(TicketValidationRules.TitleMin, TicketValidationRules.TitleMax);
         RuleFor(x => x.Description).HasTrimmedLength(1, TicketValidationRules.DescriptionMax);
 
-        RuleFor(x => x.CustomerName)
-            .MaximumLength(TicketValidationRules.CustomerNameMax)
-            .When(x => x.CustomerName is not null);
+        RuleFor(x => x.CustomerName).HasTrimmedMaxLength(TicketValidationRules.CustomerNameMax);
         RuleFor(x => x.CustomerEmail)
             .IsEmail()
             .When(x => !string.IsNullOrWhiteSpace(x.CustomerEmail));

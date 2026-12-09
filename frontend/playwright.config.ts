@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test'
 // Other ports (E2E_API_PORT, E2E_WEB_PORT) let the suite run while the dev stack is up.
 const API_PORT = Number(process.env.E2E_API_PORT ?? 5080)
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5173)
-const webUrl = `http://localhost:${WEB_PORT}`
+// An already deployed instance: it is used as is, and no local server starts.
+const remoteUrl = process.env.E2E_BASE_URL
+const webUrl = remoteUrl ?? `http://localhost:${WEB_PORT}`
 const apiUrl = `http://localhost:${API_PORT}`
 
 // Tests mutate data, so the API gets a throwaway database; reusing a running dev server would
@@ -41,7 +43,7 @@ export default defineConfig({
       use: { ...chromium, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
   ],
-  webServer: [
+  webServer: remoteUrl ? [] : [
     {
       // --urls goes first: a bare switch such as --reset-db would take the next argument as its value.
       command: `dotnet run --project ../backend/src/SupportDesk.Api -- --urls=${apiUrl} --reset-db`,

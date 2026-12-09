@@ -43,6 +43,29 @@ export const TICKET_LIMITS = {
   customerEmailMax: 254,
 } as const
 
+const COUNTER_SHARE = 0.85
+
+export interface LengthNotice {
+  text: string
+  over: boolean
+}
+
+/**
+ * Fields are never cut at the limit (a paste would lose text silently); instead a counter appears
+ * once the value is close to it and turns into an "over" note past it. Length is measured the way
+ * validation measures it, on the trimmed value.
+ */
+export function lengthNotice(value: string, max: number): LengthNotice | null {
+  const length = value.trim().length
+  if (length > max) {
+    const excess = length - max
+    return { text: `${excess} ${excess === 1 ? 'character' : 'characters'} over the limit`, over: true }
+  }
+  if (length < max * COUNTER_SHARE) return null
+  const left = max - length
+  return { text: `${left} ${left === 1 ? 'character' : 'characters'} left`, over: false }
+}
+
 // Same rule as the API: a plain address, no query strings or display names.
 const EMAIL = /^[A-Za-z0-9._%+'-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/
 

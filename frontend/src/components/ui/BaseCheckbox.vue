@@ -26,7 +26,7 @@ const model = defineModel<boolean>({ default: false })
         type="checkbox"
         :indeterminate="indeterminate"
         :aria-label="hideLabel ? label : undefined"
-        class="peer size-4 cursor-[inherit] appearance-none rounded-[0.25rem] border border-line-strong bg-surface hover:border-ink-faint checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:border-line disabled:bg-sunken"
+        class="peer size-4 cursor-[inherit] appearance-none rounded-[0.25rem] border border-control-line bg-surface hover:border-ink-subtle checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:border-line disabled:bg-sunken"
       />
       <Minus
         v-if="indeterminate"

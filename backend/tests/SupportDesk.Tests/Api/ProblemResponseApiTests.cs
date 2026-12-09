@@ -21,10 +21,14 @@ public sealed class ProblemResponseApiTests : IDisposable
     public async Task Unmatched_routes_answer_404_as_problem_json(string path)
     {
         var response = await _client.GetAsync(path);
+        var problem = await response.ReadAsync();
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(404, (int)(await response.ReadAsync())["status"]!);
+        Assert.Equal(404, (int)problem["status"]!);
+        Assert.Equal("NOT_FOUND", (string?)problem["code"]);
+        Assert.Equal(path, (string?)problem["instance"]);
+        Assert.NotNull(problem["traceId"]);
     }
 
     [Fact]
@@ -34,6 +38,7 @@ public sealed class ProblemResponseApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("METHOD_NOT_ALLOWED", (string?)(await response.ReadAsync())["code"]);
     }
 
     [Fact]

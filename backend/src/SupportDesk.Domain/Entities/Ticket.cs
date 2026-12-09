@@ -52,24 +52,32 @@ public sealed class Ticket
     public void SetPriority(TicketPriority priority)
     {
         Priority = priority;
-        if (IsTerminal)
+        if (!IsTerminal)
         {
-            return;
+            ApplyPriorityDeadline();
         }
+    }
 
-        var due = SlaPolicy.DueAt(CreatedAt, priority);
+    // Moving between Resolved and Closed keeps the original resolution time; reopening clears it and applies a
+    // priority that was raised while the ticket was frozen, so a reopened High ticket runs on the High target.
+    public void SetStatus(TicketStatus status, DateTime now)
+    {
+        Status = status;
+        ResolvedAt = IsTerminal ? ResolvedAt ?? now : null;
+        if (!IsTerminal)
+        {
+            ApplyPriorityDeadline();
+        }
+    }
+
+    private void ApplyPriorityDeadline()
+    {
+        var due = SlaPolicy.DueAt(CreatedAt, Priority);
         if (due < DueAt)
         {
             DueAt = due;
             AtRiskFrom = SlaPolicy.AtRiskFrom(CreatedAt, due);
         }
-    }
-
-    // Moving between Resolved and Closed keeps the original resolution time; reopening clears it.
-    public void SetStatus(TicketStatus status, DateTime now)
-    {
-        Status = status;
-        ResolvedAt = status is TicketStatus.Resolved or TicketStatus.Closed ? ResolvedAt ?? now : null;
     }
 
     public void MarkChanged(DateTime now)

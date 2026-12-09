@@ -163,6 +163,32 @@ public sealed class SlaPolicyTests
     }
 
     [Fact]
+    public void Reopening_a_ticket_whose_priority_was_raised_while_resolved_applies_the_new_target()
+    {
+        var ticket = Ticket.Create("Title", "Description", TicketPriority.Low, Created);
+        ticket.SetStatus(TicketStatus.Resolved, Created.AddHours(1));
+        ticket.SetPriority(TicketPriority.High);
+
+        ticket.SetStatus(TicketStatus.Open, Created.AddHours(2));
+
+        Assert.Equal(Created.AddHours(8), ticket.DueAt);
+        Assert.Equal(SlaPolicy.AtRiskFrom(Created, ticket.DueAt), ticket.AtRiskFrom);
+        Assert.Null(ticket.ResolvedAt);
+    }
+
+    [Fact]
+    public void Reopening_after_a_priority_was_lowered_keeps_the_earlier_deadline()
+    {
+        var ticket = Ticket.Create("Title", "Description", TicketPriority.High, Created);
+        ticket.SetStatus(TicketStatus.Closed, Created.AddHours(1));
+        ticket.SetPriority(TicketPriority.Low);
+
+        ticket.SetStatus(TicketStatus.InProgress, Created.AddHours(2));
+
+        Assert.Equal(Created.AddHours(8), ticket.DueAt);
+    }
+
+    [Fact]
     public void The_at_risk_threshold_is_a_quarter_of_the_window_the_ticket_actually_runs_on()
     {
         var ticket = Ticket.Create("Title", "Description", TicketPriority.High, Created);
