@@ -226,8 +226,9 @@ test.describe('ticket detail', () => {
     await page.getByRole('button', { name: ticket.title }).click()
     await page.getByRole('dialog', { name: ticket.title }).getByRole('button', { name: 'Delete ticket' }).click()
 
-    const confirm = page.getByRole('dialog', { name: new RegExp(`^Delete #${ticket.id}`) })
+    const confirm = page.getByRole('dialog', { name: `Delete ticket #${ticket.id}?` })
     await expect(confirm).toBeVisible()
+    await expect(confirm).toContainText(`“${ticket.title}” will be removed. This can't be undone.`)
     await confirm.getByRole('button', { name: 'Delete ticket' }).click()
 
     await expect(toast(page, `Ticket #${ticket.id} deleted.`)).toBeVisible()
@@ -235,5 +236,50 @@ test.describe('ticket detail', () => {
     await expect(page.getByText('No tickets match these filters')).toBeVisible()
     await expect(ticketRow(page, ticket.id)).toHaveCount(0)
     expect((await page.request.get(`/api/tickets/${ticket.id}`)).status()).toBe(404)
+  })
+
+  test('opens straight into the edit form from the list link and drops the flag', async ({ page, tickets }) => {
+    const ticket = await tickets.create()
+
+    await page.goto(`/tickets/${ticket.id}?status=Open&edit=1`)
+    const drawer = page.getByRole('dialog', { name: ticket.title })
+    await expect(drawer.getByLabel('Title')).toHaveValue(ticket.title)
+    await expect(drawer.getByLabel('Title')).toBeFocused()
+    await expect(page).toHaveURL(`/tickets/${ticket.id}?status=Open`)
+    await expect(drawer.getByRole('button', { name: 'Save changes' })).toBeVisible()
+  })
+
+  test('asks before a comment draft is thrown away', async ({ page, tickets }) => {
+    const ticket = await tickets.create()
+
+    await page.goto(`/tickets/${ticket.id}`)
+    const drawer = page.getByRole('dialog', { name: ticket.title })
+    await drawer.getByLabel('Add a comment').fill('Half-written reply')
+    await drawer.getByRole('button', { name: 'Close' }).click()
+
+    const prompt = page.getByRole('dialog', { name: 'Discard your comment?' })
+    await expect(prompt).toBeVisible()
+    await prompt.getByRole('button', { name: 'Keep writing' }).click()
+    await expect(page).toHaveURL(new RegExp(`/tickets/${ticket.id}`))
+    await expect(drawer.getByLabel('Add a comment')).toHaveValue('Half-written reply')
+
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog', { name: 'Discard your comment?' }).getByRole('button', { name: 'Discard comment' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/\/tickets\//)
+  })
+
+  test('writes a drafted reply into the comment box and summarizes the ticket', async ({ page, tickets }) => {
+    const ticket = await tickets.create()
+
+    await page.goto(`/tickets/${ticket.id}`)
+    const drawer = page.getByRole('dialog', { name: ticket.title })
+    await drawer.getByRole('button', { name: 'Summarize' }).click()
+    await expect(drawer.getByText('Next step:')).toBeVisible()
+
+    await drawer.getByLabel('Add a comment').fill('First line.')
+    await drawer.getByRole('button', { name: 'Draft reply' }).click()
+    await expect(drawer.getByText('Drafted by built-in rules. Review before sending.')).toBeVisible()
+    await expect(drawer.getByLabel('Add a comment')).toHaveValue(/^First line\.\n\nHi Taylor,/)
   })
 })
