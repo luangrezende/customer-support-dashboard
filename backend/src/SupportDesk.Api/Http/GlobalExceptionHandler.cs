@@ -7,6 +7,19 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The client went away; there is nobody to answer and nothing to fix. 499 keeps it out of the 5xx counts.
+            if (logger.IsEnabled(LogLevel.Debug))
+            {
+                logger.LogDebug("Request {Method} {Path} was cancelled by the client", httpContext.Request.Method, httpContext.Request.Path);
+            }
+
+            httpContext.Response.StatusCode = 499;
+
+            return true;
+        }
+
         logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
 
         var problem = ApiProblems.Create(

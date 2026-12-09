@@ -45,13 +45,17 @@ public sealed class TicketsController(ITicketService tickets) : ControllerBase
 
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id, [FromQuery] int? version, CancellationToken cancellationToken) =>
         this.ToNoContent(await tickets.DeleteAsync(id, version, cancellationToken));
 
     [HttpPost("bulk")]
     [ProducesResponseType<BulkUpdateResult>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> BulkUpdate(BulkUpdateRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await tickets.BulkUpdateAsync(request, Request.GetActor(), cancellationToken));
 }

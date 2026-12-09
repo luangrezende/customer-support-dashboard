@@ -5,6 +5,7 @@ using SupportDesk.Application.Common;
 
 namespace SupportDesk.Api.Http;
 
+// Different model-state keys can normalize to the same field name, so they are grouped before the dictionary is built.
 // Binding failures (malformed JSON, unknown enum names, bad query values) use the same error shape as validation.
 internal static class InvalidModelStateResponse
 {
@@ -12,9 +13,10 @@ internal static class InvalidModelStateResponse
     {
         var details = context.ModelState
             .Where(entry => entry.Value is { Errors.Count: > 0 })
+            .GroupBy(entry => ToFieldName(entry.Key))
             .ToDictionary(
-                entry => ToFieldName(entry.Key),
-                entry => entry.Value!.Errors.Select(Describe).Distinct().ToArray());
+                group => group.Key,
+                group => group.SelectMany(entry => entry.Value!.Errors).Select(Describe).Distinct().ToArray());
 
         return ApiProblems.ToResult(context.HttpContext, Error.Validation(details));
     }
