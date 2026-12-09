@@ -75,6 +75,8 @@ export const useTicketsStore = defineStore('tickets', () => {
   const selectedIds = ref(new Set<number>())
   const bulkSaving = ref(false)
   const overview = ref<TicketOverview | null>(null)
+  /** The last overview request: an error with numbers on screen means they are stale, not missing. */
+  const overviewStatus = ref<LoadStatus>('idle')
   /** When the overview last loaded, as epoch milliseconds. */
   const refreshedAt = ref<number | null>(null)
   const writesInFlight = ref(0)
@@ -124,13 +126,17 @@ export const useTicketsStore = defineStore('tickets', () => {
 
   async function loadOverview(): Promise<void> {
     const request = overviewRequest.start()
+    overviewStatus.value = 'loading'
     try {
       const fresh = await ticketsApi.overview(request.signal)
       if (!request.isCurrent()) return
       overview.value = fresh
+      overviewStatus.value = 'ready'
       refreshedAt.value = Date.now()
-    } catch {
-      // The strip keeps its last known numbers; the list surfaces connectivity problems.
+    } catch (caught) {
+      if (isAbortError(caught) || !request.isCurrent()) return
+      // The band keeps its last known numbers; without any it offers a retry.
+      overviewStatus.value = 'error'
     }
   }
 
@@ -260,6 +266,34 @@ export const useTicketsStore = defineStore('tickets', () => {
     }
   }
 
+  /** Deletes the version shown in the row; a conflict deletes nothing and the refetch shows what changed. */
+  async function remove(ticket: Pick<TicketSummary, 'id' | 'version'>): Promise<boolean> {
+    const settle = startWrite()
+    let changed = false
+    try {
+      await ticketsApi.remove(ticket.id, ticket.version)
+      changed = true
+    } catch (caught) {
+      const failure = asApiError(caught)
+      if (failure.isConflict) {
+        changed = true
+        toasts.error(`Ticket ${ticketNumber(ticket.id)} changed since the list loaded. Nothing was deleted.`)
+        return false
+      }
+      // Someone else deleted it first: the outcome the user asked for.
+      if (failure.code !== 'TICKET_NOT_FOUND') {
+        toasts.error(userMessage(failure))
+        return false
+      }
+      changed = true
+    } finally {
+      settle(changed)
+    }
+    removeItem(ticket.id)
+    toasts.success(`Ticket ${ticketNumber(ticket.id)} deleted.`)
+    return true
+  }
+
   async function create(
     request: CreateTicketRequest,
   ): Promise<{ ok: true; ticket: TicketDetail } | { ok: false; error: ApiError }> {
@@ -286,6 +320,7 @@ export const useTicketsStore = defineStore('tickets', () => {
     selectedIds,
     bulkSaving,
     overview,
+    overviewStatus,
     refreshedAt,
     writesInFlight,
     pageCount,
@@ -304,6 +339,7 @@ export const useTicketsStore = defineStore('tickets', () => {
     setPageSelected,
     clearSelection,
     bulkUpdate,
+    remove,
     create,
   }
 })
