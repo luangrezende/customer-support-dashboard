@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from 'vue'
-import { SHORTCUT_SCOPE_ATTRIBUTE } from '@/composables/useKeyboardShortcuts'
 
 const {
   open,
   labelledby,
   variant = 'modal',
   wide = false,
-  keepShortcuts = false,
 } = defineProps<{
   open: boolean
   labelledby: string
   variant?: 'modal' | 'drawer'
   wide?: boolean
-  /** Let page shortcuts (j/k, n) keep working while this dialog is open. */
-  keepShortcuts?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -47,7 +43,6 @@ function onClick(event: MouseEvent): void {
   <dialog
     ref="dialog"
     :aria-labelledby="labelledby"
-    v-bind="keepShortcuts ? { [SHORTCUT_SCOPE_ATTRIBUTE]: '' } : {}"
     class="bg-transparent p-0 text-slate-900"
     :class="
       variant === 'drawer'

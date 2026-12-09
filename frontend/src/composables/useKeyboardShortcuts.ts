@@ -2,12 +2,9 @@ import { onBeforeUnmount, onMounted } from 'vue'
 
 export type ShortcutMap = Partial<Record<string, (event: KeyboardEvent) => void>>
 
-/** Dialogs that keep page shortcuts alive (the ticket drawer) opt in with this attribute. */
-export const SHORTCUT_SCOPE_ATTRIBUTE = 'data-shortcuts'
-
 /**
  * Single-key shortcuts on the window. They stay out of the way while the user types, uses a
- * modifier, or works inside a modal dialog that did not opt in.
+ * modifier, or works inside a dialog.
  */
 export function useKeyboardShortcuts(shortcuts: ShortcutMap): void {
   function onKeydown(event: KeyboardEvent): void {
@@ -17,8 +14,7 @@ export function useKeyboardShortcuts(shortcuts: ShortcutMap): void {
     const target = event.target instanceof Element ? event.target : null
     if (target && isEditable(target)) return
     if (event.key === 'Enter' && target?.closest('button, a, summary')) return
-    const dialog = target?.closest('dialog')
-    if (dialog && !dialog.hasAttribute(SHORTCUT_SCOPE_ATTRIBUTE)) return
+    if (target?.closest('dialog')) return
     handler(event)
   }
 
