@@ -4,6 +4,7 @@ import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { assistApi } from '@/api/assist'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSelect from '@/components/ui/BaseSelect.vue'
 import DiscardChangesDialog from '@/components/ui/DiscardChangesDialog.vue'
 import FormField from '@/components/ui/FormField.vue'
 import SourcePill from '@/components/ui/SourcePill.vue'
@@ -199,24 +200,24 @@ async function submit(): Promise<void> {
 
         <div class="grid gap-4 sm:grid-cols-3">
           <FormField v-slot="{ control }" label="Priority">
-            <select v-bind="control" v-model="priority" class="form-control">
+            <BaseSelect v-bind="control" v-model="priority">
               <option v-for="option in TICKET_PRIORITIES" :key="option" :value="option">
                 {{ PRIORITY_META[option].label }}
               </option>
-            </select>
+            </BaseSelect>
           </FormField>
           <FormField v-slot="{ control }" label="Category">
-            <select v-bind="control" v-model="category" class="form-control">
+            <BaseSelect v-bind="control" v-model="category">
               <option v-for="option in TICKET_CATEGORIES" :key="option" :value="option">
                 {{ CATEGORY_LABELS[option] }}
               </option>
-            </select>
+            </BaseSelect>
           </FormField>
           <FormField v-slot="{ control }" label="Assignee" optional>
-            <select v-bind="control" v-model="assignee" class="form-control">
+            <BaseSelect v-bind="control" v-model="assignee">
               <option value="">Unassigned</option>
               <option v-for="person in team" :key="person" :value="person">{{ person }}</option>
-            </select>
+            </BaseSelect>
           </FormField>
         </div>
       </div>

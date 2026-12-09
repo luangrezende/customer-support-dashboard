@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Plus } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSelect from '@/components/ui/BaseSelect.vue'
 
 defineProps<{ people: string[] }>()
 
@@ -22,9 +23,9 @@ const emit = defineEmits<{ newTicket: [] }>()
       <label class="flex items-center gap-2 text-sm text-slate-600">
         <span class="hidden md:inline">Acting as</span>
         <span class="sr-only md:hidden">Acting as</span>
-        <select v-model="currentUser" class="form-control w-36 sm:w-44">
+        <BaseSelect v-model="currentUser" class="w-36 sm:w-48">
           <option v-for="person in people" :key="person" :value="person">{{ person }}</option>
-        </select>
+        </BaseSelect>
       </label>
 
       <BaseButton variant="primary" aria-keyshortcuts="n" @click="emit('newTicket')">

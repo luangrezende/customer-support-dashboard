@@ -3,6 +3,7 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Search, X } from 'luci
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import MultiSelect from '@/components/ui/MultiSelect.vue'
+import SelectMenu from '@/components/ui/SelectMenu.vue'
 import { useDebouncedRef } from '@/composables/useDebouncedRef'
 import type { FilterPatch } from '@/composables/useTicketRouting'
 import { formatDay } from '@/lib/format'
@@ -77,14 +78,26 @@ const dateChips = computed(() =>
   }),
 )
 
-function onAssignee(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  emit('update', { assignee: value || null })
-}
+const assigneeOptions = computed(() => {
+  const current = props.query.assignee
+  const people = current && current !== UNASSIGNED && !props.team.includes(current) ? [...props.team, current] : props.team
+  return [
+    { value: '', label: 'Any assignee' },
+    { value: UNASSIGNED, label: 'Unassigned' },
+    ...people.map((name) => ({ value: name, label: name })),
+  ]
+})
 
-function onSort(event: Event): void {
-  emit('update', { sort: (event.target as HTMLSelectElement).value as SortField })
-}
+const assignee = computed({
+  get: () => props.query.assignee ?? '',
+  set: (value: string) => emit('update', { assignee: value || null }),
+})
+
+const sortOptions = SORT_FIELDS.map((value) => ({ value, label: SORT_LABELS[value] }))
+const sort = computed({
+  get: () => props.query.sort,
+  set: (value: SortField) => emit('update', { sort: value }),
+})
 
 function toggleDirection(): void {
   emit('update', { dir: props.query.dir === 'asc' ? 'desc' : 'asc' })
@@ -114,7 +127,7 @@ defineExpose({
         v-model="search"
         type="search"
         autocomplete="off"
-        placeholder="Search title, description, customer"
+        placeholder="Search tickets"
         aria-keyshortcuts="/"
         class="form-control pr-9 pl-9"
         @keydown.esc.prevent="onSearchEscape"
@@ -128,22 +141,7 @@ defineExpose({
       <MultiSelect v-model="category" label="Category" :options="categoryOptions" />
       <MultiSelect v-model="sla" label="SLA" :options="slaOptions" />
 
-      <label class="col-span-2 sm:col-span-1">
-        <span class="sr-only">Assignee</span>
-        <select
-          class="form-control sm:w-44"
-          :class="query.assignee ? 'border-indigo-300 text-indigo-800' : ''"
-          :value="query.assignee ?? ''"
-          @change="onAssignee"
-        >
-          <option value="">Any assignee</option>
-          <option :value="UNASSIGNED">Unassigned</option>
-          <option v-for="person in team" :key="person" :value="person">{{ person }}</option>
-          <option v-if="query.assignee && query.assignee !== UNASSIGNED && !team.includes(query.assignee)" :value="query.assignee">
-            {{ query.assignee }}
-          </option>
-        </select>
-      </label>
+      <SelectMenu v-model="assignee" class="col-span-2 sm:col-span-1" label="Assignee" :options="assigneeOptions" :active="query.assignee !== null" />
     </div>
 
     <ul v-if="dateChips.length" class="flex flex-wrap gap-2">
@@ -165,12 +163,10 @@ defineExpose({
         <FilterX class="size-4" aria-hidden="true" />
         Clear filters
       </BaseButton>
-      <label class="ml-auto flex items-center gap-2 text-sm text-slate-600 lg:ml-0">
-        Sort by
-        <select class="form-control w-32" :value="query.sort" @change="onSort">
-          <option v-for="field in SORT_FIELDS" :key="field" :value="field">{{ SORT_LABELS[field] }}</option>
-        </select>
-      </label>
+      <div class="ml-auto flex items-center gap-2 text-sm text-slate-600 lg:ml-0">
+        <span aria-hidden="true">Sort by</span>
+        <SelectMenu v-model="sort" label="Sort by" :options="sortOptions" />
+      </div>
       <BaseButton
         size="sm"
         class="min-w-11 sm:min-w-9"
