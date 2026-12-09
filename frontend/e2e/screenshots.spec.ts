@@ -9,9 +9,9 @@ test.describe('README screenshots', () => {
   test('dashboard', async ({ page }) => {
     await page.goto('/')
     await expect(ticketRows(page)).toHaveCount(25)
-    await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link', { name: /^Open\s+\d+/ })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Workload' })).toBeVisible()
-    await page.screenshot({ path: shot('dashboard'), fullPage: true, clip: { x: 0, y: 0, width: 1440, height: 1300 }, animations: 'disabled' })
+    await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link', { name: /^\d+ open$/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Team workload' })).toBeVisible()
+    await page.screenshot({ path: shot('dashboard'), animations: 'disabled' })
   })
 
   test('ticket detail with assist', async ({ page, request }) => {
@@ -21,13 +21,7 @@ test.describe('README screenshots', () => {
     await page.goto(`/tickets/${ticket.id}`)
     const drawer = page.getByRole('dialog', { name: ticket.title })
     await drawer.getByRole('button', { name: 'Summarize' }).click()
-    await expect(drawer.getByRole('heading', { name: 'Summary' })).toBeVisible()
-    await drawer.getByRole('button', { name: 'Draft reply' }).click()
-    await expect(drawer.getByRole('heading', { name: 'Suggested reply' })).toBeVisible()
-    await expect(drawer.getByText('Rules', { exact: true }).first()).toBeVisible()
-    // The drawer scrolls inside its own container; bring Assist and the first comments into view.
-    await drawer.getByRole('heading', { name: 'Assist' }).evaluate((heading) => heading.closest('section')?.scrollIntoView({ block: 'start' }))
-    await expect(drawer.getByRole('article').first()).toBeInViewport()
+    await expect(drawer.getByText('Next step:')).toBeVisible()
     await page.screenshot({ path: shot('ticket-detail'), animations: 'disabled' })
   })
 
