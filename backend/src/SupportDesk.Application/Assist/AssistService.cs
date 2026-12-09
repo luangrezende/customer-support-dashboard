@@ -12,6 +12,9 @@ public sealed class AssistService(
 {
     public async Task<Result<TriageSuggestion>> TriageAsync(TriageRequest request, CancellationToken cancellationToken)
     {
+        // JSON null gets past the non-nullable parameters; every assistant works with plain text.
+        request = request with { Title = request.Title ?? string.Empty, Description = request.Description ?? string.Empty };
+
         if (await triageValidator.ValidateAsync(request, cancellationToken) is { IsValid: false } invalid)
         {
             return invalid.ToError();

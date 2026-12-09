@@ -40,6 +40,16 @@ public sealed class AssistRateLimitApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_null_title_is_triaged_from_the_description()
+    {
+        using var client = Limited(5);
+
+        var response = await client.PostAsync("/api/assist/triage", ApiClient.Json("""{"title":null,"description":"Nobody can sign in."}"""));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Other_endpoints_are_not_limited()
     {
         using var client = Limited(1);
