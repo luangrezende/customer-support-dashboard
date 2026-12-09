@@ -19,11 +19,22 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:SupportDesk", $"Data Source={_databasePath}");
         builder.UseSetting("Seeding:Enabled", "false");
         builder.UseSetting("Assist:Mode", "Rules");
+        // Every TestServer request comes from one address, so the shared budgets must never get in the way;
+        // the rate limit tests lower them on a derived host.
+        UnlimitedApi(builder);
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
         });
+    }
+
+    internal static void UnlimitedApi(IWebHostBuilder builder)
+    {
+        foreach (var budget in new[] { "Reads", "Writes" })
+        {
+            builder.UseSetting($"RateLimiting:{budget}:PermitLimit", "1000000");
+        }
     }
 
     protected override void Dispose(bool disposing)

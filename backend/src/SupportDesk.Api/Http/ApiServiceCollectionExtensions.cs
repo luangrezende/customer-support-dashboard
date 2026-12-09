@@ -61,7 +61,7 @@ internal static class ApiServiceCollectionExtensions
 
         services.AddScoped<ActorFilter>();
         services.AddHostedService<DemoRefreshService>();
-        services.AddAssistRateLimiting();
+        services.AddApiRateLimiting(configuration);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 
         var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
