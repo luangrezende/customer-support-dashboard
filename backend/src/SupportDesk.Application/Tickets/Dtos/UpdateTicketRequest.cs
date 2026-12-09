@@ -1,15 +1,17 @@
+using SupportDesk.Application.Common;
 using SupportDesk.Domain.Enums;
 
 namespace SupportDesk.Application.Tickets.Dtos;
 
-// A null member means "leave unchanged"; an empty string clears an optional text field or the assignee.
+// An absent member leaves the field unchanged. Only assignee accepts an explicit null, which unassigns the
+// ticket; every other member must hold a real value when present.
 public sealed record UpdateTicketRequest(
     int? Version,
-    string? Title,
-    string? Description,
-    string? CustomerName,
-    string? CustomerEmail,
-    TicketStatus? Status,
-    TicketPriority? Priority,
-    TicketCategory? Category,
-    string? Assignee);
+    Optional<string?> Title,
+    Optional<string?> Description,
+    Optional<string?> CustomerName,
+    Optional<string?> CustomerEmail,
+    Optional<TicketStatus?> Status,
+    Optional<TicketPriority?> Priority,
+    Optional<TicketCategory?> Category,
+    Optional<string?> Assignee);

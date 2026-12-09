@@ -6,22 +6,39 @@ namespace SupportDesk.Application.Tickets.Validators;
 
 public sealed class BulkUpdateRequestValidator : AbstractValidator<BulkUpdateRequest>
 {
-    private const int MaxIds = 100;
+    private const int MaxItems = 100;
 
     public BulkUpdateRequestValidator(ITeamDirectory team)
     {
-        RuleFor(x => x.Ids)
+        RuleFor(x => x.Items)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
-            .Must(ids => ids.Count is >= 1 and <= MaxIds)
-            .WithMessage($"'{{PropertyName}}' must contain between 1 and {MaxIds} ticket ids.");
-        RuleForEach(x => x.Ids).GreaterThan(0);
+            .Must(items => items.Count is >= 1 and <= MaxItems)
+            .WithMessage($"'{{PropertyName}}' must contain between 1 and {MaxItems} tickets.")
+            .Must(items => items.Select(item => item.Id).Distinct().Count() == items.Count)
+            .WithMessage("'{PropertyName}' must not repeat a ticket.");
+        RuleForEach(x => x.Items).ChildRules(item =>
+        {
+            item.RuleFor(i => i.Id).GreaterThan(0);
+            item.RuleFor(i => i.Version).Cascade(CascadeMode.Stop).NotNull().GreaterThan(0);
+        });
 
-        RuleFor(x => x.Status).IsInEnum();
-        RuleFor(x => x.Priority).IsInEnum();
-        RuleFor(x => x.Assignee).IsTeamMemberOrEmpty(team);
+        When(x => x.Status.IsSet, () => RuleFor(x => x.Status.Value)
+            .NotNull()
+            .IsInEnum()
+            .OverridePropertyName(nameof(BulkUpdateRequest.Status)));
+
+        When(x => x.Priority.IsSet, () => RuleFor(x => x.Priority.Value)
+            .NotNull()
+            .IsInEnum()
+            .OverridePropertyName(nameof(BulkUpdateRequest.Priority)));
+
+        When(x => x.Assignee.IsSet, () => RuleFor(x => x.Assignee.Value)
+            .IsTeamMemberOrNull(team)
+            .OverridePropertyName(nameof(BulkUpdateRequest.Assignee)));
 
         RuleFor(x => x)
-            .Must(x => x.Status is not null || x.Priority is not null || x.Assignee is not null)
+            .Must(x => x.Status.IsSet || x.Priority.IsSet || x.Assignee.IsSet)
             .OverridePropertyName(nameof(BulkUpdateRequest.Status))
             .WithMessage("Provide at least one of status, priority or assignee.");
     }

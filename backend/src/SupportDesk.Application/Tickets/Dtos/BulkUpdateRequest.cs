@@ -1,9 +1,10 @@
+using SupportDesk.Application.Common;
 using SupportDesk.Domain.Enums;
 
 namespace SupportDesk.Application.Tickets.Dtos;
 
 public sealed record BulkUpdateRequest(
-    IReadOnlyList<int> Ids,
-    TicketStatus? Status,
-    TicketPriority? Priority,
-    string? Assignee);
+    IReadOnlyList<BulkItem> Items,
+    Optional<TicketStatus?> Status,
+    Optional<TicketPriority?> Priority,
+    Optional<string?> Assignee);

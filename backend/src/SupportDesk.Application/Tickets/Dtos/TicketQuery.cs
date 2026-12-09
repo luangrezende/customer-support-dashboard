@@ -2,6 +2,7 @@ using SupportDesk.Domain.Enums;
 
 namespace SupportDesk.Application.Tickets.Dtos;
 
+// The date bounds are whole UTC days and inclusive at both ends.
 public sealed record TicketQuery(
     IReadOnlyList<TicketStatus>? Status = null,
     IReadOnlyList<TicketPriority>? Priority = null,
@@ -9,6 +10,11 @@ public sealed record TicketQuery(
     string? Assignee = null,
     IReadOnlyList<SlaState>? Sla = null,
     string? Q = null,
+    DateOnly? CreatedFrom = null,
+    DateOnly? CreatedTo = null,
+    DateOnly? ResolvedFrom = null,
+    DateOnly? ResolvedTo = null,
+    bool? Attention = null,
     TicketSortField Sort = TicketSortField.CreatedAt,
     SortDirection Dir = SortDirection.Desc,
     int Page = 1,

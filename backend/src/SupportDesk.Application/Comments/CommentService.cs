@@ -39,7 +39,7 @@ public sealed class CommentService(
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var comment = new Comment { Author = request.Author.Trim(), Body = request.Body.Trim(), CreatedAt = now };
+        var comment = new Comment { Author = actor, Body = request.Body.Trim(), CreatedAt = now };
         ticket.Comments.Add(comment);
         ticket.Events.Add(new TicketEvent { Actor = actor, At = now, Kind = TicketEventKind.Commented });
 

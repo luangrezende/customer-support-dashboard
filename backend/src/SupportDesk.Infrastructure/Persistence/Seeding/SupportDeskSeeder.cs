@@ -9,6 +9,7 @@ namespace SupportDesk.Infrastructure.Persistence.Seeding;
 // Tickets are created through the same domain operations the services use, so history and versions line up.
 internal sealed class SupportDeskSeeder(SupportDeskDbContext db, TimeProvider clock)
 {
+    public const string MarkerName = "demo-tickets-v1";
     public const int FirstTicketId = 1001;
 
     // Fractions of the SLA target after which seeded tickets get resolved; values above 1 produce breached ones.
@@ -24,6 +25,7 @@ internal sealed class SupportDeskSeeder(SupportDeskDbContext db, TimeProvider cl
             db.Tickets.Add(Build(FirstTicketId + index, index, scenarios[index], now));
         }
 
+        db.SeedMarkers.Add(new SeedMarker { Name = MarkerName, AppliedAt = now });
         await db.SaveChangesAsync(cancellationToken);
     }
 

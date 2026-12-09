@@ -7,13 +7,15 @@ public interface ITicketRepository
 {
     Task<TicketSearchResult> SearchAsync(TicketQuery query, DateTime now, CancellationToken cancellationToken);
 
-    Task<TicketOverview> GetOverviewAsync(DateTime now, CancellationToken cancellationToken);
+    Task<TicketOverview> GetOverviewAsync(DateTime now, IReadOnlyList<string> team, CancellationToken cancellationToken);
 
     Task<Ticket?> FindAsync(int id, CancellationToken cancellationToken);
 
     Task<Ticket?> FindWithDetailsAsync(int id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Ticket>> FindManyAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<int, int>> CountCommentsAsync(IReadOnlyCollection<int> ticketIds, CancellationToken cancellationToken);
 
     // Null when the ticket does not exist, so callers can tell that apart from a ticket without comments.
     Task<IReadOnlyList<Comment>?> GetCommentsAsync(int ticketId, CancellationToken cancellationToken);
@@ -26,5 +28,6 @@ public interface ITicketRepository
 
     void Remove(Comment comment);
 
+    // Saves everything staged, atomically. Throws ConcurrencyConflictException when a ticket's version moved.
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -1,3 +1,3 @@
 namespace SupportDesk.Application.Tickets.Dtos;
 
-public sealed record BulkUpdateResult(int Updated);
+public sealed record BulkUpdateResult(IReadOnlyList<TicketSummary> Updated);

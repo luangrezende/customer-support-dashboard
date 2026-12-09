@@ -19,5 +19,14 @@ public sealed class TicketQueryValidator : AbstractValidator<TicketQuery>
         RuleForEach(x => x.Priority).IsInEnum();
         RuleForEach(x => x.Category).IsInEnum();
         RuleForEach(x => x.Sla).IsInEnum();
+
+        RuleFor(x => x.CreatedTo)
+            .GreaterThanOrEqualTo(x => x.CreatedFrom!.Value)
+            .When(x => x.CreatedFrom is not null && x.CreatedTo is not null)
+            .WithMessage("'Created To' must not be before 'Created From'.");
+        RuleFor(x => x.ResolvedTo)
+            .GreaterThanOrEqualTo(x => x.ResolvedFrom!.Value)
+            .When(x => x.ResolvedFrom is not null && x.ResolvedTo is not null)
+            .WithMessage("'Resolved To' must not be before 'Resolved From'.");
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using FluentValidation;
 using SupportDesk.Application.Team;
 
@@ -19,8 +20,13 @@ internal static class TicketValidationRules
                 ? $"'{{PropertyName}}' must not be empty or longer than {max} characters."
                 : $"'{{PropertyName}}' must be between {min} and {max} characters.");
 
-    public static IRuleBuilderOptions<T, string?> IsTeamMemberOrEmpty<T>(
+    public static IRuleBuilderOptions<T, string?> IsEmail<T>(this IRuleBuilder<T, string?> rule) =>
+        rule.Must(value => value is not null && value.Trim().Length <= CustomerEmailMax
+                && new EmailAddressAttribute().IsValid(value.Trim()))
+            .WithMessage($"'{{PropertyName}}' must be a valid email address of at most {CustomerEmailMax} characters.");
+
+    public static IRuleBuilderOptions<T, string?> IsTeamMemberOrNull<T>(
         this IRuleBuilder<T, string?> rule, ITeamDirectory team) =>
-        rule.Must(value => string.IsNullOrWhiteSpace(value) || team.Members.Contains(value.Trim()))
-            .WithMessage("'{PropertyName}' must be a member of the support team.");
+        rule.Must(value => value is null || team.Members.Contains(value))
+            .WithMessage("'{PropertyName}' must be null or a member of the support team.");
 }

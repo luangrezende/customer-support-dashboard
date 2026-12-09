@@ -57,5 +57,19 @@ public static class SlaPolicy
                     : t.Priority == TicketPriority.Medium ? mediumRiskStart : lowRiskStart));
     }
 
+    // Active tickets that are already late, about to be late, or high priority with nobody on them.
+    public static Expression<Func<Ticket, bool>> NeedsAttention(DateTime now)
+    {
+        var highRiskStart = now + AtRiskWindow(TicketPriority.High);
+        var mediumRiskStart = now + AtRiskWindow(TicketPriority.Medium);
+        var lowRiskStart = now + AtRiskWindow(TicketPriority.Low);
+
+        return t =>
+            t.ResolvedAt == null
+            && (t.DueAt <= (t.Priority == TicketPriority.High ? highRiskStart
+                    : t.Priority == TicketPriority.Medium ? mediumRiskStart : lowRiskStart)
+                || (t.Priority == TicketPriority.High && t.Assignee == null));
+    }
+
     private static TimeSpan AtRiskWindow(TicketPriority priority) => TargetFor(priority) * AtRiskShare;
 }

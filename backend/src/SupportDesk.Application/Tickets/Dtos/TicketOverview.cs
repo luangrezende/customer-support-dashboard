@@ -8,4 +8,7 @@ public sealed record TicketOverview(
     int Unassigned,
     int AtRisk,
     int Breached,
-    PriorityCounts ByPriority);
+    int NeedsAttention,
+    PriorityCounts ByPriority,
+    IReadOnlyList<WorkloadRow> Workload,
+    IReadOnlyList<TrendPoint> Trend);

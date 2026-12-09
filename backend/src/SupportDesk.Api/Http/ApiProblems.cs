@@ -22,6 +22,11 @@ internal static class ApiProblems
 
         problem.Extensions["code"] = error.Code;
         problem.Extensions["traceId"] = httpContext.TraceIdentifier;
+        foreach (var (key, value) in error.Extensions ?? new Dictionary<string, object>())
+        {
+            problem.Extensions[key] = value;
+        }
+
         if (error.Details is not null)
         {
             problem.Extensions["errors"] = error.Details;

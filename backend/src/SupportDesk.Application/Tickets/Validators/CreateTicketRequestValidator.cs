@@ -26,6 +26,6 @@ public sealed class CreateTicketRequestValidator : AbstractValidator<CreateTicke
 
         RuleFor(x => x.Priority).NotNull().IsInEnum();
         RuleFor(x => x.Category).IsInEnum();
-        RuleFor(x => x.Assignee).IsTeamMemberOrEmpty(team);
+        RuleFor(x => x.Assignee).IsTeamMemberOrNull(team);
     }
 }

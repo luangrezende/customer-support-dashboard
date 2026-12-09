@@ -39,10 +39,16 @@ public sealed class Ticket
 
     public SlaState GetSlaState(DateTime now) => SlaPolicy.Evaluate(Priority, DueAt, ResolvedAt, now);
 
+    // A priority change can bring the deadline forward but never push it back, so demoting a ticket
+    // cannot erase an SLA that was already running.
     public void SetPriority(TicketPriority priority)
     {
         Priority = priority;
-        DueAt = SlaPolicy.DueAt(CreatedAt, priority);
+        var due = SlaPolicy.DueAt(CreatedAt, priority);
+        if (due < DueAt)
+        {
+            DueAt = due;
+        }
     }
 
     // Moving between Resolved and Closed keeps the original resolution time; reopening clears it.

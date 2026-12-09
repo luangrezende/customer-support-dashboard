@@ -46,8 +46,8 @@ public sealed class TicketsController(ITicketService tickets) : ControllerBase
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken) =>
-        this.ToNoContent(await tickets.DeleteAsync(id, cancellationToken));
+    public async Task<IActionResult> Delete(int id, [FromQuery] int? version, CancellationToken cancellationToken) =>
+        this.ToNoContent(await tickets.DeleteAsync(id, version, cancellationToken));
 
     [HttpPost("bulk")]
     [ProducesResponseType<BulkUpdateResult>(StatusCodes.Status200OK)]

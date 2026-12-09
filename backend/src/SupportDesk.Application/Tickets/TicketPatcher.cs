@@ -1,10 +1,10 @@
-using SupportDesk.Application.Common;
 using SupportDesk.Application.Tickets.Dtos;
 using SupportDesk.Domain.Entities;
 
 namespace SupportDesk.Application.Tickets;
 
 // Applies a partial update to a ticket and reports which fields actually changed, one entry per field.
+// Values are assumed to have passed validation already.
 internal static class TicketPatcher
 {
     private const int HistoryValueLimit = 200;
@@ -13,65 +13,56 @@ internal static class TicketPatcher
     {
         var changes = new List<FieldChange>();
 
-        if (request.Title.TrimToNull() is { } title && title != ticket.Title)
+        if (request.Title is { IsSet: true, Value: { } rawTitle } && rawTitle.Trim() is var title && title != ticket.Title)
         {
             changes.Add(new("title", Shorten(ticket.Title), Shorten(title)));
             ticket.Title = title;
         }
 
-        if (request.Description.TrimToNull() is { } description && description != ticket.Description)
+        if (request.Description is { IsSet: true, Value: { } rawDescription }
+            && rawDescription.Trim() is var description && description != ticket.Description)
         {
             changes.Add(new("description", Shorten(ticket.Description), Shorten(description)));
             ticket.Description = description;
         }
 
-        if (request.CustomerName is not null && request.CustomerName.TrimToNull() != ticket.CustomerName)
+        if (request.CustomerName is { IsSet: true, Value: { } rawName } && rawName.Trim() is var name && name != ticket.CustomerName)
         {
-            var name = request.CustomerName.TrimToNull();
             changes.Add(new("customerName", ticket.CustomerName, name));
             ticket.CustomerName = name;
         }
 
-        if (request.CustomerEmail is not null && request.CustomerEmail.TrimToNull() != ticket.CustomerEmail)
+        if (request.CustomerEmail is { IsSet: true, Value: { } rawEmail } && rawEmail.Trim() is var email && email != ticket.CustomerEmail)
         {
-            var email = request.CustomerEmail.TrimToNull();
             changes.Add(new("customerEmail", ticket.CustomerEmail, email));
             ticket.CustomerEmail = email;
         }
 
-        if (request.Status is { } status && status != ticket.Status)
+        if (request.Status is { IsSet: true, Value: { } status } && status != ticket.Status)
         {
             changes.Add(new("status", ticket.Status.ToString(), status.ToString()));
             ticket.SetStatus(status, now);
         }
 
-        if (request.Priority is { } priority && priority != ticket.Priority)
+        if (request.Priority is { IsSet: true, Value: { } priority } && priority != ticket.Priority)
         {
             changes.Add(new("priority", ticket.Priority.ToString(), priority.ToString()));
             ticket.SetPriority(priority);
         }
 
-        if (request.Category is { } category && category != ticket.Category)
+        if (request.Category is { IsSet: true, Value: { } category } && category != ticket.Category)
         {
             changes.Add(new("category", ticket.Category.ToString(), category.ToString()));
             ticket.Category = category;
         }
 
-        if (request.Assignee is not null && request.Assignee.TrimToNull() != ticket.Assignee)
+        if (request.Assignee.IsSet && request.Assignee.Value is var assignee && assignee != ticket.Assignee)
         {
-            var assignee = request.Assignee.TrimToNull();
             changes.Add(new("assignee", ticket.Assignee, assignee));
             ticket.Assignee = assignee;
         }
 
         return changes;
-    }
-
-    public static bool RemovesAllContactDetails(Ticket ticket, UpdateTicketRequest request)
-    {
-        var name = request.CustomerName is null ? ticket.CustomerName : request.CustomerName.TrimToNull();
-        var email = request.CustomerEmail is null ? ticket.CustomerEmail : request.CustomerEmail.TrimToNull();
-        return name is null && email is null;
     }
 
     private static string Shorten(string value) =>

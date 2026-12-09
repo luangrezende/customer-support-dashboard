@@ -11,6 +11,8 @@ public sealed class SupportDeskDbContext(DbContextOptions<SupportDeskDbContext> 
 
     public DbSet<TicketEvent> Events => Set<TicketEvent>();
 
+    public DbSet<SeedMarker> SeedMarkers => Set<SeedMarker>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SupportDeskDbContext).Assembly);
 

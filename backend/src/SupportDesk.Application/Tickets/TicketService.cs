@@ -1,5 +1,6 @@
 using FluentValidation;
 using SupportDesk.Application.Common;
+using SupportDesk.Application.Team;
 using SupportDesk.Application.Tickets.Dtos;
 using SupportDesk.Domain.Entities;
 using SupportDesk.Domain.Enums;
@@ -8,6 +9,7 @@ namespace SupportDesk.Application.Tickets;
 
 public sealed class TicketService(
     ITicketRepository repository,
+    ITeamDirectory team,
     TimeProvider clock,
     IValidator<TicketQuery> queryValidator,
     IValidator<CreateTicketRequest> createValidator,
@@ -29,7 +31,7 @@ public sealed class TicketService(
     }
 
     public Task<TicketOverview> GetOverviewAsync(CancellationToken cancellationToken) =>
-        repository.GetOverviewAsync(Now(), cancellationToken);
+        repository.GetOverviewAsync(Now(), team.Members, cancellationToken);
 
     public async Task<Result<TicketDetail>> GetAsync(int id, CancellationToken cancellationToken)
     {
@@ -51,7 +53,7 @@ public sealed class TicketService(
         ticket.CustomerName = request.CustomerName.TrimToNull();
         ticket.CustomerEmail = request.CustomerEmail.TrimToNull();
         ticket.Category = request.Category ?? TicketCategory.General;
-        ticket.Assignee = request.Assignee.TrimToNull();
+        ticket.Assignee = request.Assignee;
         ticket.Events.Add(NewEvent(actor, now, TicketEventKind.Created));
 
         repository.Add(ticket);
@@ -76,40 +78,61 @@ public sealed class TicketService(
 
         if (ticket.Version != request.Version)
         {
-            return Error.VersionConflict(id);
-        }
-
-        if (TicketPatcher.RemovesAllContactDetails(ticket, request))
-        {
-            return Error.Validation(new Dictionary<string, string[]>
-            {
-                ["customerName"] = ["Provide a customer name or a customer email."],
-            });
+            return Error.VersionConflict(id, ticket.Version);
         }
 
         var now = Now();
         if (Record(ticket, TicketPatcher.Apply(ticket, request, now), actor, now))
         {
-            await repository.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await repository.SaveChangesAsync(cancellationToken);
+            }
+            catch (ConcurrencyConflictException conflict)
+            {
+                return conflict.CurrentVersion is { } current ? Error.VersionConflict(id, current) : Error.TicketNotFound(id);
+            }
         }
 
         return ticket.ToDetail(now);
     }
 
-    public async Task<Result> DeleteAsync(int id, CancellationToken cancellationToken)
+    public async Task<Result> DeleteAsync(int id, int? version, CancellationToken cancellationToken)
     {
+        if (version is null)
+        {
+            return Error.Validation(new Dictionary<string, string[]>
+            {
+                ["version"] = ["The 'version' query parameter is required."],
+            });
+        }
+
         var ticket = await repository.FindAsync(id, cancellationToken);
         if (ticket is null)
         {
             return Error.TicketNotFound(id);
         }
 
+        if (ticket.Version != version)
+        {
+            return Error.VersionConflict(id, ticket.Version);
+        }
+
         repository.Remove(ticket);
-        await repository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await repository.SaveChangesAsync(cancellationToken);
+        }
+        catch (ConcurrencyConflictException conflict)
+        {
+            return conflict.CurrentVersion is { } current ? Error.VersionConflict(id, current) : Error.TicketNotFound(id);
+        }
 
         return Result.Success;
     }
 
+    // All-or-nothing: unknown tickets and stale versions are reported before anything is staged, and the
+    // changes are saved in a single transaction.
     public async Task<Result<BulkUpdateResult>> BulkUpdateAsync(
         BulkUpdateRequest request, string actor, CancellationToken cancellationToken)
     {
@@ -118,15 +141,40 @@ public sealed class TicketService(
             return invalid.ToError();
         }
 
-        var patch = new UpdateTicketRequest(null, null, null, null, null, request.Status, request.Priority, null, request.Assignee);
-        var tickets = await repository.FindManyAsync(request.Ids.Distinct().ToList(), cancellationToken);
+        var ids = request.Items.Select(item => item.Id).ToList();
+        var tickets = (await repository.FindManyAsync(ids, cancellationToken)).ToDictionary(ticket => ticket.Id);
 
+        var missing = ids.Where(id => !tickets.ContainsKey(id)).ToList();
+        if (missing.Count > 0)
+        {
+            return Error.BulkMissing(missing);
+        }
+
+        var stale = request.Items.Where(item => tickets[item.Id].Version != item.Version).Select(item => item.Id).ToList();
+        if (stale.Count > 0)
+        {
+            return Error.BulkConflict(stale);
+        }
+
+        var patch = new UpdateTicketRequest(
+            null, default, default, default, default, request.Status, request.Priority, default, request.Assignee);
         var now = Now();
-        var updated = tickets.Count(ticket => Record(ticket, TicketPatcher.Apply(ticket, patch, now), actor, now));
-        if (updated > 0)
+        foreach (var ticket in tickets.Values)
+        {
+            Record(ticket, TicketPatcher.Apply(ticket, patch, now), actor, now);
+        }
+
+        try
         {
             await repository.SaveChangesAsync(cancellationToken);
         }
+        catch (ConcurrencyConflictException conflict)
+        {
+            return Error.BulkConflict(conflict.TicketIds);
+        }
+
+        var commentCounts = await repository.CountCommentsAsync(ids, cancellationToken);
+        var updated = ids.Select(id => tickets[id].ToSummary(commentCounts.GetValueOrDefault(id), now)).ToList();
 
         return new BulkUpdateResult(updated);
     }

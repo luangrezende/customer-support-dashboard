@@ -7,20 +7,26 @@ namespace SupportDesk.Infrastructure.Persistence;
 
 public static class DatabaseInitializer
 {
-    public static async Task InitializeDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    public static async Task InitializeDatabaseAsync(
+        this IServiceProvider services, bool reset = false, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SupportDeskDbContext>();
+        var seeding = scope.ServiceProvider.GetRequiredService<IOptions<SeedingOptions>>().Value;
+
+        if (reset || seeding.ResetOnStart)
+        {
+            await db.Database.EnsureDeletedAsync(cancellationToken);
+        }
 
         // The database is a local SQLite file with a single schema version, so there is no upgrade path
         // that would justify maintaining migrations.
         await db.Database.EnsureCreatedAsync(cancellationToken);
 
-        var seeding = scope.ServiceProvider.GetRequiredService<IOptions<SeedingOptions>>().Value;
-        if (seeding.Enabled && !await db.Tickets.AnyAsync(cancellationToken))
+        if (seeding.Enabled && !await db.SeedMarkers.AnyAsync(m => m.Name == SupportDeskSeeder.MarkerName, cancellationToken))
         {
-            var seeder = new SupportDeskSeeder(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
-            await seeder.SeedAsync(cancellationToken);
+            var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+            await new SupportDeskSeeder(db, clock).SeedAsync(cancellationToken);
         }
     }
 }

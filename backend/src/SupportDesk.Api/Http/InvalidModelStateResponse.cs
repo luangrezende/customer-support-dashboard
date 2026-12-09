@@ -26,7 +26,9 @@ internal static class InvalidModelStateResponse
         return name.Length == 0 ? "request" : JsonNamingPolicy.CamelCase.ConvertName(name);
     }
 
-    // Deserialisation errors carry type names and positions that should not reach the client.
+    // Deserialisation messages quote type names and byte positions, which should not reach the client.
     private static string Describe(ModelError error) =>
-        error.Exception is null ? error.ErrorMessage : "The value is not valid.";
+        error.Exception is not null || error.ErrorMessage.Contains("JSON", StringComparison.Ordinal)
+            ? "The value is not valid."
+            : error.ErrorMessage;
 }

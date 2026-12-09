@@ -15,7 +15,7 @@ public interface ITicketService
 
     Task<Result<TicketDetail>> UpdateAsync(int id, UpdateTicketRequest request, string actor, CancellationToken cancellationToken);
 
-    Task<Result> DeleteAsync(int id, CancellationToken cancellationToken);
+    Task<Result> DeleteAsync(int id, int? version, CancellationToken cancellationToken);
 
     Task<Result<BulkUpdateResult>> BulkUpdateAsync(BulkUpdateRequest request, string actor, CancellationToken cancellationToken);
 }

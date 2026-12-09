@@ -13,7 +13,7 @@ builder.Services
 
 var app = builder.Build();
 
-await app.Services.InitializeDatabaseAsync();
+await app.Services.InitializeDatabaseAsync(reset: args.Contains("--reset-db"));
 
 app.UseExceptionHandler();
 app.UseCors(ApiServiceCollectionExtensions.CorsPolicy);
