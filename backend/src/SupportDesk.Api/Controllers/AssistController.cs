@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SupportDesk.Api.Http;
 using SupportDesk.Application.Assist;
 
@@ -7,6 +8,8 @@ namespace SupportDesk.Api.Controllers;
 [ApiController]
 [Route("api")]
 [ProducesErrorResponseType(typeof(ProblemDetails))]
+[EnableRateLimiting(AssistRateLimiting.PolicyName)]
+[ProducesResponseType(StatusCodes.Status429TooManyRequests)]
 public sealed class AssistController(IAssistService assist) : ControllerBase
 {
     [HttpPost("assist/triage")]

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SupportDesk.Application.Common;
 using SupportDesk.Application.Tickets;
@@ -12,6 +13,7 @@ namespace SupportDesk.Infrastructure.Persistence;
 public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepository
 {
     private const int TrendDays = 7;
+    private const int ForeignKeyViolation = 787;
 
     public async Task<TicketSearchResult> SearchAsync(TicketQuery query, DateTime now, CancellationToken cancellationToken)
     {
@@ -147,6 +149,10 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
         catch (DbUpdateConcurrencyException exception)
         {
             var conflicting = exception.Entries.Where(entry => entry.Entity is Ticket).ToList();
+            if (conflicting.Count == 0 && exception.Entries.Any(entry => entry.Entity is Comment))
+            {
+                throw new RowMissingException(MissingRow.Comment, exception);
+            }
 
             int? currentVersion = null;
             if (conflicting is [var only])
@@ -157,6 +163,11 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
 
             var ids = conflicting.Select(entry => ((Ticket)entry.Entity).Id).ToList();
             throw new ConcurrencyConflictException(ids, currentVersion, exception);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyViolation })
+        {
+            // Children are only ever inserted under a ticket that was loaded a moment earlier.
+            throw new RowMissingException(MissingRow.Ticket, exception);
         }
     }
 
@@ -176,12 +187,11 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
             .Select(t => t.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        // Throughput comes from the history, not from ResolvedAt: reopening a ticket clears ResolvedAt, which
-        // would otherwise erase the day it was originally resolved. TicketPatcher writes these events.
-        var resolvedStatus = nameof(TicketStatus.Resolved);
-        var resolved = await db.Events.AsNoTracking()
-            .Where(e => e.Kind == TicketEventKind.Updated && e.Field == "status" && e.To == resolvedStatus && e.At >= since)
-            .Select(e => e.At)
+        // Same definition as "resolved today": the day of the ticket's current ResolvedAt, which covers Resolved and
+        // Closed and drops tickets that were reopened.
+        var resolved = await db.Tickets.AsNoTracking()
+            .Where(t => t.ResolvedAt >= since)
+            .Select(t => t.ResolvedAt!.Value)
             .ToListAsync(cancellationToken);
 
         return Enumerable.Range(0, TrendDays)

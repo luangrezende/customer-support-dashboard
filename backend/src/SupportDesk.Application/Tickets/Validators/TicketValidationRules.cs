@@ -1,10 +1,10 @@
-using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using FluentValidation;
 using SupportDesk.Application.Team;
 
 namespace SupportDesk.Application.Tickets.Validators;
 
-internal static class TicketValidationRules
+internal static partial class TicketValidationRules
 {
     public const int TitleMin = 3;
     public const int TitleMax = 120;
@@ -22,8 +22,13 @@ internal static class TicketValidationRules
 
     public static IRuleBuilderOptions<T, string?> IsEmail<T>(this IRuleBuilder<T, string?> rule) =>
         rule.Must(value => value is not null && value.Trim().Length <= CustomerEmailMax
-                && new EmailAddressAttribute().IsValid(value.Trim()))
+                && EmailPattern().IsMatch(value.Trim()))
             .WithMessage($"'{{PropertyName}}' must be a valid email address of at most {CustomerEmailMax} characters.");
+
+    // The address ends up in a mailto: link, so anything beyond a plain local@domain (query strings, quoting,
+    // comments, IP literals) is refused; EmailAddressAttribute accepts all of those.
+    [GeneratedRegex(@"^[A-Za-z0-9._%+'-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex EmailPattern();
 
     public static IRuleBuilderOptions<T, string?> IsTeamMemberOrNull<T>(
         this IRuleBuilder<T, string?> rule, ITeamDirectory team) =>
