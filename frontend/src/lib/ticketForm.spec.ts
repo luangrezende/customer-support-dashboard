@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fieldErrorsFromServer, validateTicketForm } from './ticketForm'
+import { clearedContactErrors, fieldErrorsFromServer, validateTicketForm } from './ticketForm'
 
 const valid = {
   title: 'Invoice shows the wrong VAT',
@@ -33,5 +33,17 @@ describe('fieldErrorsFromServer', () => {
       title: 'Too short.',
       customerEmail: 'Invalid.',
     })
+  })
+})
+
+describe('clearedContactErrors', () => {
+  it('rejects clearing a contact field the update would blank', () => {
+    expect(clearedContactErrors({ customerName: '' }).customerName).toMatch(/cannot be removed/)
+    expect(clearedContactErrors({ customerEmail: '' }).customerEmail).toMatch(/cannot be removed/)
+  })
+
+  it('allows changing a field or leaving it out', () => {
+    expect(clearedContactErrors({ customerName: 'Ana' })).toEqual({})
+    expect(clearedContactErrors({})).toEqual({})
   })
 })

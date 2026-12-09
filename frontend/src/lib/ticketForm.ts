@@ -48,6 +48,17 @@ export function validateTicketForm(values: TicketFormValues): FieldErrors {
   return errors
 }
 
+/**
+ * The API rejects a blank customer name or email on update, so an edit may change them but not clear
+ * them. Only fields that actually changed are checked: a ticket that never had a name keeps its null.
+ */
+export function clearedContactErrors(changes: { customerName?: string; customerEmail?: string }): FieldErrors {
+  const errors: FieldErrors = {}
+  if (changes.customerName === '') errors.customerName = 'A customer name cannot be removed, only changed.'
+  if (changes.customerEmail === '') errors.customerEmail = 'A customer email cannot be removed, only changed.'
+  return errors
+}
+
 export function trimValues(values: TicketFormValues): TicketFormValues {
   return {
     title: values.title.trim(),

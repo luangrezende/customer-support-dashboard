@@ -4,6 +4,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import FormField from '@/components/ui/FormField.vue'
 import { focusFirstInvalid } from '@/lib/focus'
 import {
+  clearedContactErrors,
   fieldErrorsFromServer,
   TICKET_LIMITS,
   trimValues,
@@ -50,13 +51,13 @@ defineExpose({ isDirty: () => Object.keys(changedFields()).length > 0 })
 
 async function submit(): Promise<void> {
   formError.value = null
-  errors.value = validateTicketForm(values)
+  const changes = changedFields()
+  errors.value = { ...validateTicketForm(values), ...clearedContactErrors(changes) }
   if (Object.keys(errors.value).length > 0) {
     void focusFirstInvalid(form.value)
     return
   }
 
-  const changes = changedFields()
   if (Object.keys(changes).length === 0) {
     emit('saved')
     return
