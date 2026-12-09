@@ -20,6 +20,11 @@ internal static partial class TicketValidationRules
                 ? $"'{{PropertyName}}' must not be empty or longer than {max} characters."
                 : $"'{{PropertyName}}' must be between {min} and {max} characters.");
 
+    // For optional fields: null and blank are allowed, and the limit counts the value as it will be stored.
+    public static IRuleBuilderOptions<T, string?> HasTrimmedMaxLength<T>(this IRuleBuilder<T, string?> rule, int max) =>
+        rule.Must(value => value is null || value.Trim().Length <= max)
+            .WithMessage($"'{{PropertyName}}' must be {max} characters or fewer.");
+
     public static IRuleBuilderOptions<T, string?> IsEmail<T>(this IRuleBuilder<T, string?> rule) =>
         rule.Must(value => value is not null && value.Trim().Length <= CustomerEmailMax
                 && EmailPattern().IsMatch(value.Trim()))
