@@ -131,7 +131,7 @@ useKeyboardShortcuts({
 
       <OverviewStrip :overview="overview" :query="query" :now="now" />
 
-      <div v-if="overview" class="grid gap-4 lg:grid-cols-3">
+      <div v-if="overview" class="grid items-start gap-4 lg:grid-cols-3">
         <WorkloadPanel class="lg:col-span-2" :rows="overview.workload" :query="query" />
         <TrendChart :points="overview.trend" />
       </div>

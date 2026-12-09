@@ -5,19 +5,13 @@ import type { TrendPoint } from '@/types/ticket'
 
 const props = defineProps<{ points: TrendPoint[] }>()
 
-const WIDTH = 280
-const HEIGHT = 120
-const LABEL_SPACE = 2
-const BAR = 10
-const GAP = 2
-
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' })
 
 const max = computed(() => Math.max(1, ...props.points.flatMap((point) => [point.created, point.resolved])))
-const slot = computed(() => WIDTH / Math.max(1, props.points.length))
 
-function barHeight(value: number): number {
-  return (value / max.value) * (HEIGHT - LABEL_SPACE - 4)
+/** Leaves a line above the tallest bar for its value label. */
+function height(value: number): string {
+  return `calc((100% - 1rem) * ${value / max.value})`
 }
 
 function dayLabel(date: string): string {
@@ -41,35 +35,30 @@ const totals = computed(() =>
           <span class="size-2 rounded-sm bg-indigo-600" aria-hidden="true" />Created {{ totals.created }}
         </span>
         <span class="inline-flex items-center gap-1">
-          <span class="size-2 rounded-sm bg-emerald-600" aria-hidden="true" />Resolved {{ totals.resolved }}
+          <span class="size-2 rounded-sm bg-emerald-300" aria-hidden="true" />Resolved {{ totals.resolved }}
         </span>
       </p>
     </div>
     <p v-if="points.length === 0" class="mt-3 text-sm text-slate-600">No activity yet.</p>
     <template v-else>
-      <svg :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" class="mt-3 h-28 w-full" preserveAspectRatio="none" aria-hidden="true">
-        <line x1="0" :x2="WIDTH" :y1="HEIGHT - LABEL_SPACE" :y2="HEIGHT - LABEL_SPACE" class="stroke-slate-200" />
-        <g v-for="(point, index) in points" :key="point.date">
-          <rect
-            :x="index * slot + slot / 2 - BAR - GAP / 2"
-            :y="HEIGHT - LABEL_SPACE - barHeight(point.created)"
-            :width="BAR"
-            :height="barHeight(point.created)"
-            rx="1.5"
-            class="fill-indigo-600"
-          />
-          <rect
-            :x="index * slot + slot / 2 + GAP / 2"
-            :y="HEIGHT - LABEL_SPACE - barHeight(point.resolved)"
-            :width="BAR"
-            :height="barHeight(point.resolved)"
-            rx="1.5"
-            class="fill-emerald-600"
-          />
-        </g>
-      </svg>
-      <ol class="mt-1 grid text-center text-xs text-slate-600" :style="{ gridTemplateColumns: `repeat(${points.length}, 1fr)` }" aria-hidden="true">
-        <li v-for="point in points" :key="point.date">{{ dayLabel(point.date) }}</li>
+      <ol
+        class="mt-4 grid gap-1"
+        :style="{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }"
+        aria-hidden="true"
+      >
+        <li v-for="point in points" :key="point.date" class="flex flex-col items-center">
+          <div class="flex h-24 w-full items-end justify-center gap-0.5 border-b border-slate-200">
+            <div class="flex h-full w-4 flex-col justify-end">
+              <span class="text-center text-xs leading-4 text-slate-700 tabular-nums">{{ point.created }}</span>
+              <span class="rounded-t-sm bg-indigo-600" :style="{ height: height(point.created) }" />
+            </div>
+            <div class="flex h-full w-4 flex-col justify-end">
+              <span class="text-center text-xs leading-4 text-slate-700 tabular-nums">{{ point.resolved }}</span>
+              <span class="rounded-t-sm bg-emerald-300" :style="{ height: height(point.resolved) }" />
+            </div>
+          </div>
+          <span class="mt-1 text-xs text-slate-600">{{ dayLabel(point.date) }}</span>
+        </li>
       </ol>
       <table class="sr-only">
         <caption>Tickets created and resolved per day</caption>
