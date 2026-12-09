@@ -2,7 +2,7 @@
 import { CircleAlert, CircleCheck, Inbox, SearchX } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/app/AppHeader.vue'
 import BulkBar from '@/components/tickets/BulkBar.vue'
 import FiltersBar from '@/components/tickets/FiltersBar.vue'
@@ -26,7 +26,7 @@ import { useNow } from '@/composables/useNow'
 import { useTicketRouting } from '@/composables/useTicketRouting'
 import { formatRelativeTime } from '@/lib/format'
 import { ticketNumber } from '@/lib/ticketMeta'
-import { nextSort } from '@/lib/ticketQuery'
+import { canonicalTicketQuery, nextSort } from '@/lib/ticketQuery'
 import { loadFailureHint } from '@/api/http'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useSessionStore } from '@/stores/session'
@@ -90,6 +90,18 @@ const filtersBar = useTemplateRef<InstanceType<typeof FiltersBar>>('filtersBar')
 
 // Route → store → fetch: the URL is the only writer of the list query.
 watch(query, (next) => void tickets.setQuery(next), { immediate: true })
+
+// A hand-edited or stale link keeps showing what the list actually uses, not the values it ignored.
+const route = useRoute()
+const router = useRouter()
+watch(
+  () => route.query,
+  (raw) => {
+    const canonical = canonicalTicketQuery(raw)
+    if (canonical) void router.replace({ query: canonical })
+  },
+  { immediate: true },
+)
 
 /*
  * Screen readers hear what a filter, search, sort or page change produced. The text only changes
@@ -248,7 +260,8 @@ useKeyboardShortcuts({
       </template>
     </AppHeader>
 
-    <main class="mx-auto max-w-[1440px] space-y-3 px-4 pt-4 pb-24 sm:px-6">
+    <!-- On a phone the bulk bar is two rows tall; the extra room keeps the last rows and paging above it. -->
+    <main class="mx-auto max-w-[1440px] space-y-3 px-4 pt-4 pb-24 sm:px-6" :class="{ 'max-sm:pb-40': selectedCount > 0 }">
       <h1 class="sr-only">Tickets</h1>
       <!-- Live regions are mounted from the start; one mounted together with its text is not announced. -->
       <p class="sr-only" role="status" data-testid="results-status">{{ resultsText }}</p>

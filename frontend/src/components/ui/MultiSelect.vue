@@ -55,10 +55,15 @@ function toggle(value: T, checked: boolean): void {
     >
       {{ label }}<template v-if="value">: <span class="font-medium">{{ value }}</span><span v-if="counted" class="sr-only"> selected</span></template>
     </DropdownTrigger>
+    <!--
+      tabindex="-1": pressing on an option's words (not focusable) would otherwise send focus to the
+      nearest focusable ancestor outside the panel, which closes it before the click can tick the box.
+    -->
     <fieldset
       v-show="open"
       :id="panelId"
       ref="panel"
+      tabindex="-1"
       class="menu-panel"
       :class="positionClass"
       :style="positionStyle"

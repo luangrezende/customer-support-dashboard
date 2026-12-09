@@ -86,6 +86,7 @@ function choose(value: T): void {
       v-show="open"
       :id="menuId"
       ref="panel"
+      tabindex="-1"
       role="menu"
       :aria-label="label"
       class="menu-panel"

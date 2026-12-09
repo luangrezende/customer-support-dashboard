@@ -133,6 +133,30 @@ export function serializeTicketQuery(query: TicketQuery): LocationQueryRaw {
   return out
 }
 
+/** Keys the drawer reads on top of the list state. */
+const DRAWER_KEYS = ['edit'] as const
+
+/**
+ * What the URL should say for a query string: the list state as `parseTicketQuery` understood it,
+ * written back by `serializeTicketQuery`, plus the drawer's own keys. Null when the URL already
+ * says that, so a hand-edited link such as `?page=abc&status=Nope` is cleaned up once.
+ */
+export function canonicalTicketQuery(raw: LocationQuery): LocationQueryRaw | null {
+  const canonical = serializeTicketQuery(parseTicketQuery(raw))
+  for (const key of DRAWER_KEYS) {
+    if (raw[key] != null) canonical[key] = raw[key]
+  }
+  return flatQuery(raw) === flatQuery(canonical) ? null : canonical
+}
+
+function flatQuery(query: LocationQuery | LocationQueryRaw): string {
+  return Object.keys(query)
+    .filter((key) => query[key] !== undefined)
+    .sort()
+    .map((key) => `${key}=${[query[key]].flat().map(String).join(',')}`)
+    .join('&')
+}
+
 export function toSearchParams(query: TicketQuery): URLSearchParams {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(serializeTicketQuery(query))) {

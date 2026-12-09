@@ -66,6 +66,17 @@ describe('useKeyboardShortcuts', () => {
     wrapper.unmount()
   })
 
+  it('still answers a press on a checkbox, which takes no typing', () => {
+    const handler = vi.fn()
+    const wrapper = mountShortcuts(handler)
+    const checkbox = document.body.appendChild(Object.assign(document.createElement('input'), { type: 'checkbox' }))
+
+    press({ key: 'n' }, checkbox)
+
+    expect(handler).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
   it('ignores presses inside an input', () => {
     const handler = vi.fn()
     const wrapper = mountShortcuts(handler)

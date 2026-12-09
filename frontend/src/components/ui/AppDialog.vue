@@ -70,8 +70,19 @@ function onCancel(event: Event): void {
   emit('close')
 }
 
+/**
+ * Only a press that starts and ends on the backdrop closes. A drag that starts on the content (selecting
+ * text) and is released over the backdrop also produces a click on the dialog, and must not close it.
+ */
+let pressedOnBackdrop = false
+
+function onPointerDown(event: PointerEvent): void {
+  pressedOnBackdrop = event.target === dialog.value
+}
+
 function onClick(event: MouseEvent): void {
-  if (event.target === dialog.value) emit('close')
+  if (event.target === dialog.value && pressedOnBackdrop) emit('close')
+  pressedOnBackdrop = false
 }
 </script>
 
@@ -90,6 +101,7 @@ function onClick(event: MouseEvent): void {
           ]
     "
     @cancel="onCancel"
+    @pointerdown="onPointerDown"
     @click="onClick"
   >
     <div

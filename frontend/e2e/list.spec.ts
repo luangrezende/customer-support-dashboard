@@ -105,6 +105,23 @@ test.describe('ticket list', () => {
     await expect(ticketRows(page)).toHaveCount(25)
   })
 
+  test('ticks a filter option when its name is clicked and keeps the list open', async ({ page }) => {
+    await page.goto('/')
+    await expect(ticketRows(page)).toHaveCount(25)
+    await page.getByRole('search').getByRole('button', { name: 'Status', exact: true }).click()
+    const options = page.getByRole('group', { name: 'Status' })
+
+    // The words, not the box: the label is wider than its text, so this presses on plain text or empty space.
+    await options.getByText('Resolved', { exact: true }).click()
+    await expect(options.getByRole('checkbox', { name: 'Resolved' })).toBeChecked()
+    await expect(page).toHaveURL(/status=Resolved/)
+
+    await options.getByText('Closed', { exact: true }).click()
+    await expect(options).toBeVisible()
+    await expect(options.getByRole('checkbox', { name: 'Closed' })).toBeChecked()
+    await expect(page).toHaveURL(/status=Resolved&status=Closed/)
+  })
+
   test('deletes a ticket from the row menu without opening it', async ({ page, tickets }) => {
     const token = uniqueToken()
     const ticket = await tickets.create({ token })
@@ -148,6 +165,13 @@ test.describe('ticket list', () => {
     await expect(page).toHaveURL(new RegExp(String.raw`/tickets/${ticket.id}\?`))
     await expect(page).toHaveURL(new RegExp(`q=${token}`))
     await expect(page.getByRole('dialog', { name: ticket.title })).toBeVisible()
+  })
+
+  test('drops values it ignored from a hand-edited link', async ({ page }) => {
+    await page.goto('/?status=Nope&status=Open&page=abc&sort=bogus&pageSize=7')
+
+    await expect(page).toHaveURL(/\/\?status=Open$/)
+    await expect(ticketTable(page)).toBeVisible()
   })
 
   test('shows a message when nothing matches', async ({ page }) => {
