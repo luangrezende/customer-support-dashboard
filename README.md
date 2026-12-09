@@ -31,9 +31,21 @@ A customer support dashboard for support managers. It shows what needs a respons
   - **How it runs:** a rules engine by default. With an Anthropic API key it uses a Claude model with schema-constrained output, and falls back to the rules engine when the provider fails or times out.
   - **Labels and control:** every suggestion says whether it came from the model or the built-in rules. Nothing is sent or applied without a click.
 
+## Tech stack
+
+- **Backend:** ASP.NET Core 10 Web API in C#, EF Core 10 with SQLite, FluentValidation, OpenAPI with Scalar, and the official Anthropic .NET SDK for the optional model-backed Assist.
+- **Frontend:** Vue 3 single-page app in strict TypeScript, Vite, Tailwind CSS v4 for all styling, Pinia, Vue Router and Lucide icons.
+- **Tests:** xUnit with `WebApplicationFactory` for API integration tests, Vitest with Vue Test Utils, and Playwright for end-to-end tests.
+
+| Ticket drawer with a summary | Needs attention queue |
+|---|---|
+| ![Ticket drawer: SLA bar, editable fields, summary with a suggested next step, activity and the comment box](docs/screenshots/ticket-detail.png) | ![Needs attention view: breached and at-risk tickets ordered by SLA due date](docs/screenshots/needs-attention.png) |
+| **New ticket with a triage suggestion** | **Phone layout** |
+| ![New ticket dialog with a suggested priority and category and the reason for it](docs/screenshots/new-ticket-triage.png) | <img src="docs/screenshots/mobile.png" alt="Dashboard on a 390 px phone: summary band and ticket cards" width="240"> |
+
 ## Quick start
 
-Requirements: .NET 10 SDK and Node.js 20 or later (tested on Node 24).
+Requirements: .NET 10 SDK and Node.js 22.12 or later (tested on Node 24).
 
 ```console
 git clone https://github.com/luangrezende/customer-support-dashboard.git
@@ -45,17 +57,17 @@ run.cmd          # Windows
 Each script builds the API, installs the frontend packages on the first run, starts both, and prints the app address, http://localhost:5173. On Windows it also opens that address in the browser. To start the two parts by hand:
 
 ```console
-dotnet run --project backend/src/SupportDesk.Api     # API on http://localhost:5080, docs at /docs
+dotnet run --project backend/src/SupportDesk.Api     # API on http://localhost:5080, docs at /docs in Development
 cd frontend && npm ci && npm run dev                  # UI on http://localhost:5173
 ```
 
-On first start the API creates `supportdesk.db` and seeds sample tickets with dates relative to now. To reseed, pass `--reset-db` (`run.cmd --reset-db`, or `dotnet run --project backend/src/SupportDesk.Api -- --reset-db`).
+On first start in Development the API creates `supportdesk.db` and seeds sample tickets with dates relative to now. To reseed, pass `--reset-db` (`run.cmd --reset-db`, or `dotnet run --project backend/src/SupportDesk.Api -- --reset-db`).
 
 To let Assist use a Claude model, set `ANTHROPIC_API_KEY` before starting the API. Without a key, Assist uses the rules engine and the app needs no external service.
 
 ## API
 
-Interactive API docs (OpenAPI with Scalar) are served at http://localhost:5080/docs.
+In Development, interactive API docs (OpenAPI with Scalar) are served at http://localhost:5080/docs.
 
 | Method and path | Purpose |
 |---|---|
@@ -70,15 +82,20 @@ Interactive API docs (OpenAPI with Scalar) are served at http://localhost:5080/d
 | `GET /api/team` | Team members who can be assigned |
 | `POST /api/assist/triage` | Priority and category suggestion for a draft ticket |
 | `POST /api/tickets/{id}/assist/summary`, `/assist/reply` | Ticket summary and reply draft |
+| `GET /health` | Database connectivity check for load balancers |
 
 Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details with a stable `code`:
 - `VALIDATION_FAILED` (with field errors)
 - `TICKET_NOT_FOUND`
 - `COMMENT_NOT_FOUND`
 - `TICKET_VERSION_CONFLICT` (with `currentVersion`, or `conflicts` for bulk)
+- `UNKNOWN_ACTOR` (the `X-Actor` header names nobody on the team)
+- `RATE_LIMITED` (Assist only, with a `Retry-After` header)
 - `INTERNAL_ERROR` (with a `traceId`)
 
-The person making a change is sent in the `X-Actor` header; the UI sets it from the "Acting as" picker.
+Unknown routes and wrong methods answer with the same problem details shape.
+
+The person making a change is sent in the `X-Actor` header; the UI sets it from the "Acting as" picker. Writes accept only the Support Manager or a team member, and a missing header means the Support Manager.
 
 ## How it works
 
@@ -150,6 +167,7 @@ frontend/
   - Emails, phone numbers, card numbers, credentials and the customer name are masked before anything leaves the server. The masking is best effort, not anonymization.
   - The model has no tools and cannot change anything. Its output is checked against a schema and validated again on the server.
   - Any failure, refusal, timeout or invalid answer falls back to the rules engine.
+  - Model calls cost money, so the Assist endpoints are rate limited per client address (20 calls a minute by default) and answer `429` beyond that.
 
 ## Extras beyond the brief, and why
 
@@ -167,15 +185,31 @@ frontend/
   - Below 1024 px wide the table becomes a card list.
 - **Tests at three levels:** unit tests for the domain and UI logic, API integration tests over a real database, and end-to-end tests that drive the browser against the running API.
 
+## Running it in production
+
+Already in place:
+- **Environment-aware start-up:** outside Development the API sends HSTS, redirects to HTTPS, reads `X-Forwarded-*` from known proxies only, hides the API docs, never seeds demo data and refuses `--reset-db`.
+- **Defensive HTTP surface:** `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every response, request bodies capped at 256 KB, and problem details for every error, including unknown routes.
+- **Health and configuration:** `GET /health` checks the database, and invalid Assist settings stop the API at start-up instead of failing on the first request.
+- **Cost control:** Assist is rate limited per client address.
+- **Resilience in the UI:** requests time out after 15 s (30 s for Assist) with a retryable error, and a team list that failed to load is retried on the next refresh.
+
 ## What I would improve with more time
 
-- Sign-in, roles and per-team queues.
-- Live updates over SignalR instead of a one-minute refresh.
-- PostgreSQL with migrations, and a dedicated history table for reporting.
-- SLA business hours and a "waiting on customer" state that pauses the clock.
-- Server-side undo with explicit rules for what can be reverted.
-- Assist evaluation against a labelled set of real tickets, with prompt versions tracked in the results.
-- OpenTelemetry traces and a CI pipeline that runs all three test levels.
+- **Product:**
+  - Sign-in, roles and per-team queues.
+  - Live updates over SignalR instead of a one-minute refresh.
+  - SLA business hours and a "waiting on customer" state that pauses the clock.
+  - Server-side undo with explicit rules for what can be reverted.
+  - Assist evaluation against a labelled set of real tickets, with prompt versions tracked in the results.
+- **Production:**
+  - Sign-in with OpenID Connect replacing the `X-Actor` header, with authorization on every write and on reading customer data.
+  - PostgreSQL with migrations instead of `EnsureCreated`, the version column mapped to the database row version, and a dedicated history table for reporting.
+  - Full-text search (SQLite FTS5 or PostgreSQL `pg_trgm`). Today search uses `LIKE`, which SQLite matches case-insensitively only for ASCII letters.
+  - The overview counts folded into one aggregate query; at 100,000 tickets they take about half a second as separate queries.
+  - A time zone per user, so "today" follows the manager's day instead of the UTC day.
+  - `ETag`/`If-Match` instead of a version in the body, idempotency keys for creates, and soft delete for comments.
+  - Structured request logs, OpenTelemetry traces, and a CI pipeline that runs all three test levels.
 
 ## Development
 
@@ -190,16 +224,21 @@ npm run build                                        # production build
 
 The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`.
 
-Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`:
+Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with development overrides in `appsettings.Development.json`:
 
 | Setting | Default | Purpose |
 |---|---|---|
 | `ConnectionStrings:SupportDesk` | `Data Source=supportdesk.db` | SQLite file |
 | `Cors:AllowedOrigins` | `http://localhost:5173` | Allowed UI origin |
-| `Seeding:Enabled` | `true` | Seed sample tickets on first start |
+| `Seeding:Enabled` | `false` (`true` in `appsettings.Development.json`) | Seed sample tickets on first start |
+| `Seeding:ResetOnStart` | `false` | Drop and reseed the database on start (Development only, like `--reset-db`) |
 | `Assist:Mode` | `Auto` | `Auto` uses the model when `ANTHROPIC_API_KEY` is set; `Model` or `Rules` force one |
 | `Assist:Model` | `claude-opus-5-5` | Model used when Assist runs on the model |
-| `Assist:TimeoutSeconds` | `12` | Hard limit for one Assist call before falling back to rules |
+| `Assist:TimeoutSeconds` | `12` | Hard limit for one Assist call before falling back to rules (1-120) |
+| `Assist:RateLimit:PermitLimit` | `20` | Assist calls allowed per client address in each window |
+| `Assist:RateLimit:WindowSeconds` | `60` | Length of the rate limit window |
+| `Assist:RateLimit:QueueLimit` | `0` | Calls queued once the limit is reached |
+| `ForwardedHeaders:KnownProxies` | none | Proxy addresses whose `X-Forwarded-*` headers are trusted outside Development |
 
 ## License
 

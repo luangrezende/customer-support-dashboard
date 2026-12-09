@@ -43,10 +43,11 @@ export const TICKET_LIMITS = {
   customerEmailMax: 254,
 } as const
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Same rule as the API: a plain address, no query strings or display names.
+const EMAIL = /^[A-Za-z0-9._%+'-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/
 
-export const CONTACT_REQUIRED = 'Add a customer name or email.'
-export const CONTACT_KEPT = 'Keep a customer name or an email.'
+const CONTACT_REQUIRED = 'Add a customer name or email.'
+const CONTACT_KEPT = 'Keep a customer name or an email.'
 
 /**
  * Mirrors the API rules so most mistakes are caught before a round trip. A new ticket needs a

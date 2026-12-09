@@ -51,7 +51,7 @@ function codeForStatus(status: number): ApiErrorCode {
 }
 
 export function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
+  return hasName(error, 'AbortError')
 }
 
 const BASE_URL = '/api'
@@ -71,15 +71,22 @@ interface RequestOptions {
   body?: unknown
   query?: URLSearchParams
   signal?: AbortSignal
+  /** Overrides the default for calls that legitimately take longer server-side. */
+  timeoutMs?: number
 }
 
+export const DEFAULT_TIMEOUT_MS = 15_000
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, signal } = options
+  const { method = 'GET', body, query, signal: callerSignal, timeoutMs = DEFAULT_TIMEOUT_MS } = options
   const search = query?.toString()
   const url = `${BASE_URL}${path}${search ? `?${search}` : ''}`
 
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Actor': resolveActor() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout
 
   let response: Response
   try {
@@ -90,13 +97,33 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       signal,
     })
   } catch (error) {
+    if (isTimeoutError(error)) throw timeoutError()
     if (isAbortError(error)) throw error
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server. Check your connection and try again.')
   }
 
-  if (!response.ok) throw await toApiError(response)
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  try {
+    if (!response.ok) throw await toApiError(response)
+    if (response.status === 204) return undefined as T
+    return (await response.json()) as T
+  } catch (error) {
+    // The deadline also covers reading the body.
+    if (isTimeoutError(error)) throw timeoutError()
+    throw error
+  }
+}
+
+// By name, not instanceof: the reason of an aborted signal can come from another realm's DOMException.
+function hasName(error: unknown, name: string): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === name
+}
+
+function isTimeoutError(error: unknown): boolean {
+  return hasName(error, 'TimeoutError')
+}
+
+function timeoutError(): ApiError {
+  return new ApiError(0, 'NETWORK_ERROR', 'The server took too long to answer.')
 }
 
 async function toApiError(response: Response): Promise<ApiError> {

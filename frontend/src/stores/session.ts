@@ -9,6 +9,7 @@ const STORAGE_KEY = 'supportdesk.currentUser'
 export const useSessionStore = defineStore('session', () => {
   const currentUser = ref(readStoredUser() ?? DEFAULT_ACTOR)
   const team = ref<string[]>([])
+  const teamFailed = ref(false)
 
   /** Everyone the mock login can act as: the manager plus the team. */
   const people = computed(() => [DEFAULT_ACTOR, ...team.value.filter((name) => name !== DEFAULT_ACTOR)])
@@ -22,16 +23,19 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function loadTeam(): Promise<void> {
+  /** A retry (`quiet`) stays silent: the failure was already announced once. */
+  async function loadTeam({ quiet = false } = {}): Promise<void> {
     try {
       team.value = await teamApi.list()
+      teamFailed.value = false
       if (!people.value.includes(currentUser.value)) setCurrentUser(DEFAULT_ACTOR)
     } catch {
-      useToastStore().error('Could not load the team. Assignee options are unavailable for now.')
+      teamFailed.value = true
+      if (!quiet) useToastStore().error('Could not load the team. Assignee options are unavailable for now.')
     }
   }
 
-  return { currentUser, team, people, setCurrentUser, loadTeam }
+  return { currentUser, team, teamFailed, people, setCurrentUser, loadTeam }
 })
 
 function readStoredUser(): string | null {

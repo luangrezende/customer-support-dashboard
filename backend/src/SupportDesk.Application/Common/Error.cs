@@ -9,6 +9,9 @@ public sealed record Error(
     public static Error Validation(IReadOnlyDictionary<string, string[]> details) =>
         new(ErrorCodes.ValidationFailed, "One or more validation errors occurred.", details);
 
+    public static Error UnknownActor() =>
+        new(ErrorCodes.UnknownActor, "The X-Actor header must name the Support Manager or a member of the support team.");
+
     public static Error TicketNotFound(int ticketId) =>
         new(ErrorCodes.TicketNotFound, $"Ticket {ticketId} was not found.");
 

@@ -2,6 +2,7 @@ using Anthropic;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SupportDesk.Application.Assist;
 
 namespace SupportDesk.Infrastructure.Assist;
@@ -21,7 +22,8 @@ internal static class AssistServiceCollectionExtensions
             throw new InvalidOperationException($"Assist:Mode is 'Model' but {ApiKeyVariable} is not set.");
         }
 
-        services.Configure<AssistOptions>(configuration.GetSection(AssistOptions.SectionName));
+        services.AddOptions<AssistOptions>().Bind(configuration.GetSection(AssistOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AssistOptions>, AssistOptionsValidator>();
         services.AddSingleton<RulesAssistant>();
 
         if (options.Mode == AssistMode.Rules || !hasKey)

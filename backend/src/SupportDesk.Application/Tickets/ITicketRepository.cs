@@ -28,6 +28,7 @@ public interface ITicketRepository
 
     void Remove(Comment comment);
 
-    // Saves everything staged, atomically. Throws ConcurrencyConflictException when a ticket's version moved.
+    // Saves everything staged, atomically. Throws ConcurrencyConflictException when a ticket's version moved and
+    // RowMissingException when a comment, or the ticket it belongs to, was removed concurrently.
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

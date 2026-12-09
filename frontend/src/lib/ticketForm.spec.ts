@@ -33,6 +33,23 @@ describe('validateTicketForm', () => {
     expect(validateTicketForm({ ...valid, customerName: '' }, { requireContact: false })).toEqual({})
   })
 
+  it.each([
+    'a@b.com?subject=x',
+    'a b@example.com',
+    'Ana <a@example.com>',
+    'a@b.c',
+    'a@-.com',
+    'a@example-.com',
+    'a@example.com/x',
+    `${'a'.repeat(250)}@b.com`,
+  ])('rejects %s as an email', (customerEmail) => {
+    expect(validateTicketForm({ ...valid, customerEmail }).customerEmail).toBe('Enter a valid email address.')
+  })
+
+  it.each(["o'brien+tag@mail.example.co.uk", 'ana_souza@example.com'])('accepts %s as an email', (customerEmail) => {
+    expect(validateTicketForm({ ...valid, customerEmail }).customerEmail).toBeUndefined()
+  })
+
   it('rejects a malformed email', () => {
     expect(validateTicketForm({ ...valid, customerEmail: 'lena@' }).customerEmail).toBe('Enter a valid email address.')
   })

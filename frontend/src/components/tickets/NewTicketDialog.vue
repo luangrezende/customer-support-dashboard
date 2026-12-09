@@ -45,6 +45,7 @@ const guard = useDiscardGuard(() => !isBlankForm(values))
 useRefreshHold(() => props.open)
 
 function requestClose(): void {
+  if (saving.value) return
   guard.request(() => emit('close'))
 }
 
@@ -64,6 +65,9 @@ watch(
 watch(values, () => {
   if (submitted.value) errors.value = validateTicketForm(values)
 })
+
+// A suggestion describes the text it was made from; once that changes it no longer applies.
+watch([() => values.title, () => values.description], () => triage.reset())
 
 const canSuggest = computed(
   () => values.title.trim().length >= TICKET_LIMITS.titleMin && values.description.trim().length > 0,
