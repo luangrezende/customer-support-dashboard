@@ -3,6 +3,7 @@ import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultQuery } from '@/lib/ticketQuery'
 import { json, makeSummary, page, recorded } from '@/test/fixtures'
+import { useSessionStore } from '@/stores/session'
 import { useTicketsStore } from '@/stores/tickets'
 import { AUTO_REFRESH_MS, useAutoRefresh } from './useAutoRefresh'
 
@@ -64,6 +65,24 @@ describe('useAutoRefresh', () => {
     settle(false)
     await vi.advanceTimersByTimeAsync(AUTO_REFRESH_MS)
     expect(listCalls()).toHaveLength(1)
+  })
+
+  it('retries a failed team load on the next tick, quietly, and stops once it succeeds', async () => {
+    const session = useSessionStore()
+    const teamCalls = () => fetchMock.mock.calls.filter((call) => recorded(call).url === '/api/team')
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/api/team' ? json(['Ana Souza']) : url === '/api/tickets/overview' ? json({ open: 0 }) : json(page([makeSummary()])),
+      ),
+    )
+    session.teamFailed = true
+
+    await vi.advanceTimersByTimeAsync(AUTO_REFRESH_MS)
+    expect(teamCalls()).toHaveLength(1)
+    expect(session.team).toEqual(['Ana Souza'])
+
+    await vi.advanceTimersByTimeAsync(AUTO_REFRESH_MS)
+    expect(teamCalls()).toHaveLength(1)
   })
 
   it('stops with its scope', async () => {
