@@ -17,7 +17,7 @@ const initials = computed(() =>
 <template>
   <span v-if="name" class="inline-flex min-w-0 items-center gap-2 text-sm text-slate-800">
     <span
-      class="grid size-6 shrink-0 place-items-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-700"
+      class="grid size-7 shrink-0 place-items-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
       aria-hidden="true"
     >
       {{ initials }}
@@ -26,7 +26,7 @@ const initials = computed(() =>
   </span>
   <span v-else class="inline-flex items-center gap-2 text-sm text-slate-600">
     <span
-      class="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-slate-400"
+      class="grid size-7 shrink-0 place-items-center rounded-full border border-dashed border-slate-400"
       aria-hidden="true"
     >
       <UserRound class="size-3.5" />

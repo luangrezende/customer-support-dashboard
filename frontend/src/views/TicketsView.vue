@@ -11,6 +11,8 @@ import OverviewStrip from '@/components/tickets/OverviewStrip.vue'
 import PaginationBar from '@/components/tickets/PaginationBar.vue'
 import TicketListSkeleton from '@/components/tickets/TicketListSkeleton.vue'
 import TicketTable from '@/components/tickets/TicketTable.vue'
+import TrendChart from '@/components/tickets/TrendChart.vue'
+import WorkloadPanel from '@/components/tickets/WorkloadPanel.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
@@ -93,6 +95,11 @@ useKeyboardShortcuts({
       </div>
 
       <OverviewStrip :overview="overview" :query="query" :now="now" />
+
+      <div v-if="overview" class="grid gap-4 lg:grid-cols-3">
+        <WorkloadPanel class="lg:col-span-2" :rows="overview.workload" :query="query" />
+        <TrendChart :points="overview.trend" />
+      </div>
 
       <section aria-labelledby="queue-heading" class="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <h2 id="queue-heading" class="sr-only">Ticket queue</h2>
