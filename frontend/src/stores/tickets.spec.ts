@@ -137,6 +137,113 @@ describe('tickets store', () => {
     expect(toast).not.toHaveProperty('action')
   })
 
+  describe('undoing a bulk change', () => {
+    async function bulkResolveThree() {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(
+        json(
+          page([
+            makeSummary({ id: 1001, status: 'Open', version: 3 }),
+            makeSummary({ id: 1002, status: 'InProgress', version: 7 }),
+            makeSummary({ id: 1003, status: 'Open', version: 5 }),
+          ]),
+        ),
+      )
+      await store.setQuery(createDefaultQuery())
+      store.setPageSelected(true)
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === '/api/tickets/bulk'
+            ? json({
+                updated: [
+                  makeSummary({ id: 1001, status: 'Resolved', version: 4 }),
+                  makeSummary({ id: 1002, status: 'Resolved', version: 8 }),
+                  makeSummary({ id: 1003, status: 'Resolved', version: 6 }),
+                ],
+              })
+            : json({ open: 0 }),
+        ),
+      )
+      vi.useFakeTimers()
+      await store.bulkUpdate({ status: 'Resolved' })
+      fetchMock.mockClear()
+      return store
+    }
+
+    const bulkBodies = () =>
+      fetchMock.mock.calls.map((call) => recorded(call)).filter((call) => call.url === '/api/tickets/bulk').map((call) => call.body)
+
+    it('offers Undo on the success toast', async () => {
+      await bulkResolveThree()
+
+      expect(useToastStore().toasts.at(-1)?.action?.label).toBe('Undo')
+    })
+
+    it('restores each ticket to its previous status, one request per value, with the versions the change returned', async () => {
+      await bulkResolveThree()
+      fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          url === '/api/tickets/bulk'
+            ? json({
+                updated: (JSON.parse(String(init?.body)) as { items: { id: number }[]; status: 'Open' | 'InProgress' }).items.map(
+                  ({ id }, index) => makeSummary({ id, status: JSON.parse(String(init?.body)).status, version: 20 + index }),
+                ),
+              })
+            : json({ open: 0 }),
+        ),
+      )
+
+      useToastStore().toasts.at(-1)?.action?.run()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(bulkBodies()).toEqual([
+        {
+          items: [
+            { id: 1001, version: 4 },
+            { id: 1003, version: 6 },
+          ],
+          status: 'Open',
+        },
+        { items: [{ id: 1002, version: 8 }], status: 'InProgress' },
+      ])
+      expect(useToastStore().toasts.at(-1)).toMatchObject({ tone: 'success', message: 'Undone: 3 tickets back to the previous status.' })
+    })
+
+    it('says what is left undone when a ticket changed in the meantime', async () => {
+      await bulkResolveThree()
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === '/api/tickets/bulk'
+            ? problem(409, { code: 'TICKET_VERSION_CONFLICT', title: 'Conflict', conflicts: [1003] })
+            : json({ open: 0 }),
+        ),
+      )
+
+      useToastStore().toasts.at(-1)?.action?.run()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(useToastStore().toasts.at(-1)).toMatchObject({
+        tone: 'error',
+        message: 'Could not undo: #1003 changed since the list loaded. Nothing was restored.',
+      })
+    })
+
+    it('offers nothing to undo when no ticket held a different value', async () => {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(json(page([makeSummary({ id: 1001, status: 'Closed' })])))
+      await store.setQuery(createDefaultQuery())
+      store.setPageSelected(true)
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url === '/api/tickets/bulk' ? json({ updated: [makeSummary({ id: 1001, status: 'Closed', version: 2 })] }) : json({ open: 0 })),
+      )
+      vi.useFakeTimers()
+
+      await store.bulkUpdate({ status: 'Closed' })
+
+      expect(useToastStore().toasts.at(-1)?.action).toBeUndefined()
+    })
+  })
+
   describe('refetch after a write', () => {
     async function loadOpenTickets() {
       const store = useTicketsStore()
