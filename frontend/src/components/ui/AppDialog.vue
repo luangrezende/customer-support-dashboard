@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 
 const {
   open,
@@ -20,6 +20,9 @@ const {
 }>()
 
 const emit = defineEmits<{ close: [] }>()
+
+/** Below sm a form dialog takes the whole screen, with its header and actions pinned; confirmations stay small. */
+const sheet = computed(() => variant === 'modal' && !narrow)
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 
@@ -80,7 +83,11 @@ function onClick(event: MouseEvent): void {
     :class="
       variant === 'drawer'
         ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-none sm:max-w-2xl'
-        : ['m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]', wide ? 'max-w-2xl' : narrow ? 'max-w-md' : 'max-w-lg']
+        : [
+            'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]',
+            wide ? 'max-w-2xl' : narrow ? 'max-w-md' : 'max-w-lg',
+            sheet && 'max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none',
+          ]
     "
     @cancel="onCancel"
     @click="onClick"
@@ -91,7 +98,10 @@ function onClick(event: MouseEvent): void {
       :class="
         variant === 'drawer'
           ? 'flex h-full flex-col border-l border-line shadow-overlay'
-          : 'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel border border-line shadow-overlay'
+          : [
+              'flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto overscroll-contain rounded-panel border border-line shadow-overlay',
+              sheet && 'max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:border-0',
+            ]
       "
     >
       <slot />

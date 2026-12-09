@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string">
 import { computed, useId, useTemplateRef } from 'vue'
-import { moveFocus, panelPosition, usePopover } from '@/composables/usePopover'
+import { moveFocus, useFittedPanel, usePopover } from '@/composables/usePopover'
 import DropdownTrigger from './DropdownTrigger.vue'
 
 const props = defineProps<{
@@ -18,8 +18,11 @@ const panelId = useId()
 const { open, onFocusOut, onEscape, onTriggerKeydown } = usePopover(
   root,
   () => trigger.value?.$el ?? null,
-  () => panel.value?.querySelector<HTMLInputElement>('input')?.focus(),
+  async () => {
+    if (await place()) panel.value?.querySelector<HTMLInputElement>('input')?.focus()
+  },
 )
+const { positionClass, positionStyle, place } = useFittedPanel(open, () => root.value, panel)
 
 const NAMED_VALUES = 2
 
@@ -57,7 +60,8 @@ function toggle(value: T, checked: boolean): void {
       :id="panelId"
       ref="panel"
       class="menu-panel"
-      :class="panelPosition()"
+      :class="positionClass"
+      :style="positionStyle"
       @keydown="moveFocus(panel, $event, 'input')"
     >
       <legend class="sr-only">{{ label }}</legend>

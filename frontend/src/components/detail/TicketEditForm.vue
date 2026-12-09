@@ -108,7 +108,7 @@ async function submit(): Promise<void> {
       :errors="errors"
       :description-rows="6"
     />
-    <div class="mt-4 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+    <div class="mt-4 flex justify-end gap-2 border-t border-line pt-4 max-sm:*:flex-1">
       <BaseButton :disabled="saving" @click="emit('cancel')">Cancel</BaseButton>
       <BaseButton type="submit" variant="primary" :loading="saving" :disabled="detail.locked">Save changes</BaseButton>
     </div>

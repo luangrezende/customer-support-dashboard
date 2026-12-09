@@ -303,7 +303,7 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
       />
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <!-- The blocks take the heights of the loaded sections (fact rows, description, activity), so the content does not jump on arrival. -->
       <div v-if="status === 'loading' || status === 'idle'" role="status" class="space-y-6 px-5 pt-4 pb-6 motion-safe:animate-pulse">
         <span class="sr-only">Loading ticket</span>
@@ -417,6 +417,7 @@ const commentCount = computed(() => ticket.value?.comments.length ?? 0)
       :key="ticket.id"
       v-model="commentDraft"
       class="shrink-0"
+      :class="editing && 'max-sm:hidden'"
       :ticket-id="ticket.id"
       :author="session.currentUser"
       :sending="commentSaving"

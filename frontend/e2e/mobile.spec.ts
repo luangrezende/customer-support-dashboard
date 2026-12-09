@@ -42,6 +42,35 @@ test.describe('mobile', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
+  test('opens the new ticket form across the whole screen with its actions in view', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New ticket', exact: true }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'New ticket', exact: true })
+    await expect(dialog).toBeVisible()
+    expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
+    await expect(dialog.getByRole('button', { name: 'Create ticket' })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden')
+  })
+
+  test('keeps menus and panels inside the screen', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('list', { name: 'Tickets' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Shortcuts and refresh' }).click()
+    await expect(page.getByRole('dialog', { name: 'Shortcuts and refresh' })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: /^Category/ }).click()
+    await expect(page.getByRole('group', { name: 'Category' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: /^Actions for ticket #\d+$/ }).first().click()
+    await expect(page.locator('[role="menu"]:visible')).toBeInViewport({ ratio: 1 })
+  })
+
   test('validates the new ticket form on a small screen', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'New ticket', exact: true }).click()

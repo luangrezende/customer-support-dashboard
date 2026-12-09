@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import { Check } from 'lucide-vue-next'
 import { computed, useId, useTemplateRef } from 'vue'
-import { moveFocus, panelPosition, usePopover, type PopoverAlign, type PopoverPlacement } from '@/composables/usePopover'
+import { moveFocus, useFittedPanel, usePopover, type PopoverAlign, type PopoverPlacement } from '@/composables/usePopover'
 import DropdownTrigger from './DropdownTrigger.vue'
 
 const props = defineProps<{
@@ -28,12 +28,18 @@ const selected = computed(() => props.options.find((option) => option.value === 
 const { open, close, onFocusOut, onEscape, onTriggerKeydown } = usePopover(
   root,
   () => trigger.value?.$el ?? null,
-  () =>
-    (
+  async () => {
+    if (!(await place())) return
+    ;(
       panel.value?.querySelector<HTMLElement>('[aria-selected="true"]') ??
       panel.value?.querySelector<HTMLElement>('[role="option"]')
-    )?.focus(),
+    )?.focus()
+  },
 )
+const { positionClass, positionStyle, place } = useFittedPanel(open, () => root.value, panel, () => ({
+  placement: props.placement,
+  align: props.align,
+}))
 
 function choose(value: T): void {
   close(true)
@@ -66,7 +72,8 @@ function choose(value: T): void {
       role="listbox"
       :aria-label="label"
       class="menu-panel min-w-full sm:min-w-48"
-      :class="panelPosition(placement, align)"
+      :class="positionClass"
+      :style="positionStyle"
       @keydown="moveFocus(panel, $event, '[role=option]')"
     >
       <li

@@ -101,6 +101,13 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* The scrollbar's room stays when a dialog hides it, so the page behind does not jump sideways. */
+    scrollbar-gutter: stable;
+  }
+
+  /* While a dialog or the drawer is open it owns scrolling; on a phone a swipe would otherwise move the page behind. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   body {

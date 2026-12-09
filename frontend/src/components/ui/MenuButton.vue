@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import type { Component } from 'vue'
 import { useId, useTemplateRef } from 'vue'
-import { moveFocus, panelPosition, usePopover, type PopoverAlign, type PopoverPlacement } from '@/composables/usePopover'
+import { moveFocus, useFittedPanel, usePopover, type PopoverAlign, type PopoverPlacement } from '@/composables/usePopover'
 import DropdownTrigger from './DropdownTrigger.vue'
 import IconButton from './IconButton.vue'
 
@@ -41,8 +41,11 @@ const menuId = useId()
 const { open, close, onFocusOut, onEscape, onTriggerKeydown } = usePopover(
   root,
   () => trigger.value?.$el ?? null,
-  () => panel.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(),
+  async () => {
+    if (await place()) panel.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  },
 )
+const { positionClass, positionStyle, place } = useFittedPanel(open, () => root.value, panel, () => ({ placement, align }))
 
 function choose(value: T): void {
   close(true)
@@ -86,7 +89,8 @@ function choose(value: T): void {
       role="menu"
       :aria-label="label"
       class="menu-panel"
-      :class="panelPosition(placement, align)"
+      :class="positionClass"
+      :style="positionStyle"
       @click.stop
       @keydown="moveFocus(panel, $event, '[role=menuitem]')"
     >
