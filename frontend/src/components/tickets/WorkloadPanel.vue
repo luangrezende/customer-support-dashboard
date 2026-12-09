@@ -76,7 +76,6 @@ function detail(bar: Bar): string {
           class="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-control px-2 py-1 hover:bg-sunken max-sm:min-h-11 sm:grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_8.5rem_1.75rem]"
           :class="{ 'bg-accent-soft hover:bg-accent-soft': isActive(bar) }"
           :aria-current="isActive(bar) ? 'true' : undefined"
-          :aria-label="`${bar.name ?? 'Unassigned'}: ${bar.open} open, ${bar.atRisk} at risk, ${bar.breached} breached`"
         >
           <AssigneeLabel :name="bar.name" />
           <span class="flex h-1.5 overflow-hidden rounded-full bg-line max-sm:order-last max-sm:col-span-2 max-sm:mt-1" aria-hidden="true">
@@ -84,8 +83,9 @@ function detail(bar: Bar): string {
             <span class="bg-risk-fill" :style="{ width: width(bar.atRisk) }" />
             <span class="bg-ink-faint" :style="{ width: width(Math.max(0, bar.open - bar.atRisk - bar.breached)) }" />
           </span>
-          <span class="hidden truncate text-right text-label text-ink-subtle sm:block" aria-hidden="true">{{ detail(bar) }}</span>
-          <span class="text-right text-body font-semibold text-ink tabular-nums" aria-hidden="true">{{ bar.open }}</span>
+          <!-- The text, not only the bar colours, tells breached from at risk, so it stays on phones (under the bar). -->
+          <span class="text-label text-ink-subtle max-sm:order-last max-sm:col-span-2 max-sm:empty:hidden sm:truncate sm:text-right">{{ detail(bar) }}</span>
+          <span class="text-right text-body font-semibold text-ink tabular-nums">{{ bar.open }}<span class="sr-only"> open</span></span>
         </RouterLink>
       </li>
     </ul>

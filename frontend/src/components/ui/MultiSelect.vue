@@ -21,12 +21,15 @@ const { open, onFocusOut, onEscape, onTriggerKeydown } = usePopover(
   () => panel.value?.querySelector<HTMLInputElement>('input')?.focus(),
 )
 
-/** The field name stays on the trigger so "Open" is never ambiguous; several values collapse to a count. */
+const NAMED_VALUES = 2
+
+/** The field name stays on the trigger so "Open" is never ambiguous; one or two values are named, more collapse to a count. */
 const value = computed(() => {
   if (model.value.length === 0) return null
-  if (model.value.length === 1) return props.options.find((option) => option.value === model.value[0])?.label
-  return String(model.value.length)
+  if (model.value.length > NAMED_VALUES) return String(model.value.length)
+  return model.value.map((selected) => props.options.find((option) => option.value === selected)?.label ?? selected).join(', ')
 })
+const counted = computed(() => model.value.length > NAMED_VALUES)
 
 function toggle(value: T, checked: boolean): void {
   const next = new Set(model.value)
@@ -44,11 +47,10 @@ function toggle(value: T, checked: boolean): void {
       :active="model.length > 0"
       :aria-expanded="open"
       :aria-controls="panelId"
-      :aria-label="model.length ? `${label}: ${model.length} selected` : label"
       @click="open = !open"
       @keydown="onTriggerKeydown"
     >
-      {{ label }}<template v-if="value">: <span class="font-medium">{{ value }}</span></template>
+      {{ label }}<template v-if="value">: <span class="font-medium">{{ value }}</span><span v-if="counted" class="sr-only"> selected</span></template>
     </DropdownTrigger>
     <fieldset
       v-show="open"
