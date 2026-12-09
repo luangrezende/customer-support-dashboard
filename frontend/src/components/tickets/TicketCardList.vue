@@ -1,67 +1,73 @@
 <script setup lang="ts">
-import AssigneeLabel from '@/components/ui/AssigneeLabel.vue'
+import TicketRowMenu, { type RowAction } from '@/components/tickets/TicketRowMenu.vue'
+import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
+import Chip from '@/components/ui/Chip.vue'
 import PriorityLabel from '@/components/ui/PriorityLabel.vue'
 import SlaBadge from '@/components/ui/SlaBadge.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { formatDateTime, formatRelativeTime } from '@/lib/format'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { ticketNumber } from '@/lib/ticketMeta'
+import { attentionReason } from '@/lib/ticketQuery'
 import type { TicketSummary } from '@/types/ticket'
 
-defineProps<{
+const props = defineProps<{
   tickets: TicketSummary[]
   selectedIds: ReadonlySet<number>
   openId: number | null
   now: number
   busy?: boolean
+  attention?: boolean
 }>()
 
-const emit = defineEmits<{ open: [id: number]; toggle: [id: number] }>()
+const emit = defineEmits<{ open: [id: number]; toggle: [id: number]; action: [ticket: TicketSummary, action: RowAction] }>()
+
+const REASON_TONES = { Breached: 'breach', 'At risk': 'risk', 'High · unassigned': 'neutral' } as const
+
+function cardClass(ticket: TicketSummary): string {
+  if (ticket.id === props.openId) return 'bg-accent-soft shadow-[inset_2px_0_0_var(--color-accent)]'
+  return props.selectedIds.has(ticket.id) ? 'bg-accent-soft/50' : ''
+}
 </script>
 
 <template>
-  <ul class="divide-y divide-line" :aria-busy="busy || undefined" :class="{ 'opacity-60': busy }" aria-label="Tickets">
+  <ul :aria-busy="busy || undefined" :class="{ 'opacity-60': busy }" aria-label="Tickets">
     <li
       v-for="ticket in tickets"
       :key="ticket.id"
-      class="flex gap-1 py-2 pr-4 pl-1"
-      :class="{ 'bg-accent-soft': ticket.id === openId, 'bg-sunken': selectedIds.has(ticket.id) && ticket.id !== openId }"
+      class="grid grid-cols-[auto_minmax(0,1fr)_auto] border-b border-line py-1.5 pr-1 pl-1 last:border-b-0"
+      :class="cardClass(ticket)"
     >
-      <label class="flex size-11 shrink-0 cursor-pointer items-center justify-center">
-        <input
-          type="checkbox"
-          class="size-4 accent-accent"
-          :aria-label="`Select ticket ${ticketNumber(ticket.id)}`"
-          :checked="selectedIds.has(ticket.id)"
-          @change="emit('toggle', ticket.id)"
-        />
-      </label>
-      <div class="min-w-0 flex-1 space-y-2 py-1.5">
-        <button
-          type="button"
-          class="block min-h-11 w-full rounded text-left"
-          :data-ticket-title="ticket.id"
-          :aria-current="ticket.id === openId ? 'true' : undefined"
-          @click="emit('open', ticket.id)"
-        >
-          <span class="block text-label text-ink-muted">
-            <span class="font-mono">{{ ticketNumber(ticket.id) }}</span>
-            <template v-if="ticket.customerName ?? ticket.customerEmail">
-              · {{ ticket.customerName ?? ticket.customerEmail }}
-            </template>
-          </span>
-          <span class="mt-0.5 block font-medium text-ink">{{ ticket.title }}</span>
-        </button>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <StatusBadge :status="ticket.status" />
-          <PriorityLabel :priority="ticket.priority" />
-          <SlaBadge :created-at="ticket.createdAt" :due-at="ticket.dueAt" :resolved-at="ticket.resolvedAt" :now="now" />
-        </div>
-        <div class="flex items-center justify-between gap-3 text-label text-ink-muted">
-          <AssigneeLabel :name="ticket.assignee" />
-          <time :datetime="ticket.createdAt" :title="formatDateTime(ticket.createdAt)">
-            Created {{ formatRelativeTime(ticket.createdAt, now) }}
-          </time>
-        </div>
+      <BaseCheckbox
+        :model-value="selectedIds.has(ticket.id)"
+        :label="`Select ticket ${ticketNumber(ticket.id)}`"
+        hide-label
+        @update:model-value="emit('toggle', ticket.id)"
+      />
+      <button
+        type="button"
+        class="min-h-11 min-w-0 rounded-[0.25rem] py-1 text-left"
+        :data-ticket-title="ticket.id"
+        :aria-current="ticket.id === openId ? 'true' : undefined"
+        @click="emit('open', ticket.id)"
+      >
+        <span class="block truncate text-label text-ink-subtle">
+          <span class="tabular-nums">{{ ticketNumber(ticket.id) }}</span>
+          <template v-if="ticket.customerName ?? ticket.customerEmail"> · {{ ticket.customerName ?? ticket.customerEmail }}</template>
+        </span>
+        <span class="mt-0.5 line-clamp-2 font-medium text-ink">{{ ticket.title }}</span>
+      </button>
+      <TicketRowMenu :id="ticket.id" @action="(action) => emit('action', ticket, action)" />
+      <div class="col-start-2 col-end-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pr-2 pb-2">
+        <SlaBadge :created-at="ticket.createdAt" :due-at="ticket.dueAt" :resolved-at="ticket.resolvedAt" :now="now" />
+        <PriorityLabel :priority="ticket.priority" />
+        <StatusBadge :status="ticket.status" />
+        <span class="ml-auto inline-flex items-center" :title="ticket.assignee ?? 'Unassigned'">
+          <UserAvatar :name="ticket.assignee" size="sm" />
+          <span class="sr-only">{{ ticket.assignee ?? 'Unassigned' }}</span>
+        </span>
+        <Chip v-if="attention && attentionReason(ticket)" :tone="REASON_TONES[attentionReason(ticket)!]" class="basis-auto">
+          {{ attentionReason(ticket) }}
+        </Chip>
       </div>
     </li>
   </ul>

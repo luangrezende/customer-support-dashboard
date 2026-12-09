@@ -1,32 +1,43 @@
 import type { PagedResult, TicketOverview, TicketSummary } from '../src/types/ticket.ts'
-import { expect, test, ticketRows, ticketTable } from './support/fixtures.ts'
+import { expect, openTile, rowMenu, test, ticketRow, ticketRows, ticketTable, toast, uniqueToken } from './support/fixtures.ts'
 
 const PRIORITY_RANK: Record<string, number> = { High: 3, Medium: 2, Low: 1 }
 
 test.describe('ticket list', () => {
-  test('loads with overview tiles that match the API', async ({ page, request }) => {
+  test('loads with a summary band that matches the API', async ({ page, request }) => {
     const overview = (await (await request.get('/api/tickets/overview')).json()) as TicketOverview
 
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: 'Tickets', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tickets', level: 1 })).toBeAttached()
     await expect(ticketTable(page)).toBeVisible()
     await expect(ticketRows(page)).toHaveCount(25)
 
-    const tiles = page.getByRole('navigation', { name: 'Overview' })
-    await expect(tiles.getByRole('link')).toHaveCount(9)
-    const expected: Record<string, number> = {
+    const band = page.getByRole('navigation', { name: 'Overview' })
+    const figures: Record<string, number> = {
       'Needs attention': overview.needsAttention,
-      Open: overview.open,
-      'In progress': overview.inProgress,
-      'High priority': overview.byPriority.high,
-      'At risk': overview.atRisk,
-      Breached: overview.breached,
       Unassigned: overview.unassigned,
+      'Open backlog': overview.open + overview.inProgress,
+      'Resolved today': overview.resolvedToday,
     }
-    for (const [label, value] of Object.entries(expected)) {
-      await expect(tiles.getByRole('link', { name: new RegExp(String.raw`^${label}\s+${value}\b`) })).toBeVisible()
+    for (const [label, value] of Object.entries(figures)) {
+      await expect(band.getByRole('link', { name: new RegExp(String.raw`^${label}\s+${value}$`) })).toBeVisible()
     }
+    for (const name of [
+      `${overview.breached} breached`,
+      `${overview.atRisk} at risk`,
+      `${overview.inProgress} in progress`,
+      `${overview.byPriority.high} high`,
+      `${overview.createdToday} new ${overview.createdToday === 1 ? 'ticket' : 'tickets'}`,
+    ]) {
+      await expect(band.getByRole('link', { name, exact: true })).toBeVisible()
+    }
+    await expect(band.getByRole('link', { name: openTile(overview.open) })).toBeVisible()
+
+    await band.getByRole('link', { name: `${overview.breached} breached`, exact: true }).click()
+    await expect(page).toHaveURL(/sla=breached/)
+    await expect(band.getByRole('link', { name: `${overview.breached} breached`, exact: true })).toHaveAttribute('aria-current', 'true')
+    await page.goBack()
 
     const total = ((await (await request.get('/api/tickets')).json()) as PagedResult<TicketSummary>).total
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toContainText(`of ${total} tickets`)
@@ -77,6 +88,51 @@ test.describe('ticket list', () => {
     await page.getByRole('button', { name: 'Clear filters' }).click()
     await expect(page).not.toHaveURL(/q=report|status=/)
     await expect(ticketRows(page)).toHaveCount(25)
+  })
+
+  test('deletes a ticket from the row menu without opening it', async ({ page, tickets }) => {
+    const token = uniqueToken()
+    const ticket = await tickets.create({ token })
+
+    await page.goto(`/?q=${token}`)
+    await rowMenu(page, ticket.id).click()
+    await page.getByRole('menuitem', { name: 'Delete…' }).click()
+
+    const dialog = page.getByRole('dialog', { name: `Delete ticket #${ticket.id}?` })
+    await expect(dialog).toContainText(`“${ticket.title}” will be removed. This can't be undone.`)
+    await expect(page).not.toHaveURL(/\/tickets\//)
+    await dialog.getByRole('button', { name: 'Delete ticket' }).click()
+
+    await expect(toast(page, `Ticket #${ticket.id} deleted.`)).toBeVisible()
+    await expect(ticketRows(page)).toHaveCount(0)
+    expect((await page.request.get(`/api/tickets/${ticket.id}`)).status()).toBe(404)
+  })
+
+  test('keeps the row when it changed before the delete was confirmed', async ({ page, request, tickets }) => {
+    const token = uniqueToken()
+    const ticket = await tickets.create({ token })
+
+    await page.goto(`/?q=${token}`)
+    await rowMenu(page, ticket.id).click()
+    await page.getByRole('menuitem', { name: 'Delete…' }).click()
+    await request.patch(`/api/tickets/${ticket.id}`, { data: { version: ticket.version, priority: 'High' } })
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete ticket' }).click()
+
+    await expect(toast(page, `Ticket #${ticket.id} changed since the list loaded. Nothing was deleted.`)).toBeVisible()
+    await expect(ticketRow(page, ticket.id)).toContainText('High')
+  })
+
+  test('opens the ticket for editing from the row menu', async ({ page, tickets }) => {
+    const token = uniqueToken()
+    const ticket = await tickets.create({ token })
+
+    await page.goto(`/?q=${token}`)
+    await rowMenu(page, ticket.id).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+
+    await expect(page).toHaveURL(new RegExp(String.raw`/tickets/${ticket.id}\?`))
+    await expect(page).toHaveURL(new RegExp(`q=${token}`))
+    await expect(page.getByRole('dialog', { name: ticket.title })).toBeVisible()
   })
 
   test('shows a message when nothing matches', async ({ page }) => {

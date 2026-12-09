@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   ATTENTION_VIEW,
+  attentionReason,
   createDefaultQuery,
+  resetFilters,
+  ticketsLocation,
   hasActiveFilters,
   nextSort,
   utcDay,
@@ -236,5 +239,34 @@ describe('nextSort', () => {
       sort: 'dueAt',
       dir: 'desc',
     })
+  })
+})
+
+describe('list links', () => {
+  it('resets the filters but keeps the sort and page size', () => {
+    const query = parseTicketQuery({ status: 'Open', q: 'login', sort: 'priority', pageSize: '50', page: '3' })
+
+    expect(resetFilters(query)).toEqual({ ...createDefaultQuery(), sort: 'priority', pageSize: 50 })
+  })
+
+  it('points at the list route with only the list keys', () => {
+    const query = parseTicketQuery({ status: 'Open', edit: '1' })
+
+    expect(ticketsLocation(query)).toEqual({ name: 'tickets', query: { status: ['Open'] } })
+  })
+})
+
+describe('attentionReason', () => {
+  const ticket = { slaState: 'onTrack', priority: 'Medium', assignee: 'Ana', resolvedAt: null } as const
+
+  it('names the first reason a ticket needs attention', () => {
+    expect(attentionReason({ ...ticket, slaState: 'breached', priority: 'High', assignee: null })).toBe('Breached')
+    expect(attentionReason({ ...ticket, slaState: 'atRisk' })).toBe('At risk')
+    expect(attentionReason({ ...ticket, priority: 'High', assignee: null })).toBe('High · unassigned')
+  })
+
+  it('returns null for tickets on track, owned or resolved', () => {
+    expect(attentionReason(ticket)).toBeNull()
+    expect(attentionReason({ ...ticket, slaState: 'met', resolvedAt: '2026-03-10T10:00:00Z' })).toBeNull()
   })
 })

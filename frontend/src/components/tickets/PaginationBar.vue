@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { computed } from 'vue'
-import BaseButton from '@/components/ui/BaseButton.vue'
+import IconButton from '@/components/ui/IconButton.vue'
 import SelectMenu from '@/components/ui/SelectMenu.vue'
 import { PAGE_SIZES } from '@/lib/ticketQuery'
 
@@ -28,24 +28,24 @@ const range = computed(() => {
 </script>
 
 <template>
-  <nav aria-label="Pagination" class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-body text-ink-muted">
+  <nav aria-label="Pagination" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-2.5 text-body text-ink-muted">
     <p>
       Showing <span class="font-medium text-ink tabular-nums">{{ range }}</span> of
       <span class="font-medium text-ink tabular-nums">{{ total }}</span>
       {{ total === 1 ? 'ticket' : 'tickets' }}
     </p>
     <div class="flex items-center gap-2">
-      <span aria-hidden="true">Per page</span>
+      <span class="text-label text-ink-subtle" aria-hidden="true">Per page</span>
       <SelectMenu v-model="size" label="Tickets per page" :options="sizeOptions" />
     </div>
     <div class="ml-auto flex items-center gap-2">
       <span class="tabular-nums">Page {{ page }} of {{ pageCount }}</span>
-      <BaseButton size="sm" aria-label="Previous page" :disabled="page <= 1" @click="emit('page', page - 1)">
+      <IconButton variant="secondary" size="sm" label="Previous page" :disabled="page <= 1" @click="emit('page', page - 1)">
         <ChevronLeft class="size-4" aria-hidden="true" />
-      </BaseButton>
-      <BaseButton size="sm" aria-label="Next page" :disabled="page >= pageCount" @click="emit('page', page + 1)">
+      </IconButton>
+      <IconButton variant="secondary" size="sm" label="Next page" :disabled="page >= pageCount" @click="emit('page', page + 1)">
         <ChevronRight class="size-4" aria-hidden="true" />
-      </BaseButton>
+      </IconButton>
     </div>
   </nav>
 </template>

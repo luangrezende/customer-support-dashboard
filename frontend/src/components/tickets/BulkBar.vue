@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
 import { computed } from 'vue'
-import BaseButton from '@/components/ui/BaseButton.vue'
 import MenuButton from '@/components/ui/MenuButton.vue'
 import { PRIORITY_META, STATUS_META } from '@/lib/ticketMeta'
 import { TICKET_PRIORITIES, TICKET_STATUSES, UNASSIGNED } from '@/lib/ticketQuery'
 import type { BulkChanges } from '@/stores/tickets'
-import type { TicketPriority, TicketStatus } from '@/types/ticket'
 
 const props = defineProps<{
   count: number
@@ -22,40 +20,57 @@ const assigneeItems = computed(() => [
   { value: UNASSIGNED, label: 'Nobody (unassign)' },
   ...props.team.map((name) => ({ value: name, label: name })),
 ])
+
+// The triggers sit on the dark bar, so they drop the light control surface.
+const TRIGGER = 'border-white/20! bg-white/10! text-white! hover:bg-white/15! disabled:text-white/50!'
 </script>
 
 <template>
+  <!-- Floats over the page, so selecting rows never shifts the list under the pointer. -->
   <div
     role="region"
     aria-label="Bulk actions"
-    class="flex flex-col gap-2 border-b border-accent-line bg-accent-soft px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center"
+    class="fixed inset-x-3 bottom-3 z-20 grid grid-cols-[1fr_auto] items-center gap-2 rounded-panel bg-ink p-2 pl-3.5 text-white shadow-overlay sm:inset-x-auto sm:left-1/2 sm:flex sm:-translate-x-1/2"
   >
-    <p class="text-body font-medium text-accent" aria-live="polite">
+    <p class="text-body font-medium whitespace-nowrap tabular-nums" aria-live="polite">
       {{ count }} {{ count === 1 ? 'ticket' : 'tickets' }} selected
     </p>
-    <div class="grid grid-cols-1 gap-2 sm:flex sm:items-center">
+    <button
+      type="button"
+      class="inline-grid size-control place-items-center rounded-control text-white/70 hover:bg-white/10 hover:text-white sm:order-last"
+      aria-label="Clear selection"
+      title="Clear selection (Esc)"
+      @click="emit('clear')"
+    >
+      <X class="size-4" aria-hidden="true" />
+    </button>
+    <span class="hidden h-5 w-px bg-white/20 sm:block" aria-hidden="true" />
+    <div class="col-span-2 flex gap-2 max-sm:[&>*]:flex-auto">
       <MenuButton
         label="Set status"
         :items="statusItems"
         :disabled="saving"
-        @select="(value) => emit('apply', { status: value as TicketStatus })"
+        placement="top"
+        :trigger-class="TRIGGER"
+        @select="(value) => emit('apply', { status: value })"
       />
       <MenuButton
         label="Set priority"
         :items="priorityItems"
         :disabled="saving"
-        @select="(value) => emit('apply', { priority: value as TicketPriority })"
+        placement="top"
+        :trigger-class="TRIGGER"
+        @select="(value) => emit('apply', { priority: value })"
       />
       <MenuButton
         label="Assign"
         :items="assigneeItems"
         :disabled="saving"
+        placement="top"
+        align="end"
+        :trigger-class="TRIGGER"
         @select="(value) => emit('apply', { assignee: value === UNASSIGNED ? null : value })"
       />
     </div>
-    <BaseButton variant="ghost" size="sm" class="sm:ml-auto" @click="emit('clear')">
-      <X class="size-4" aria-hidden="true" />
-      Clear selection
-    </BaseButton>
   </div>
 </template>

@@ -22,7 +22,8 @@ test('the "Needs attention" view lists only breached, at-risk or unassigned high
       return {
         priority: cells[4]?.textContent?.trim() ?? '',
         assignee: cells[5]?.textContent?.trim() ?? '',
-        sla: cells[6]?.textContent?.trim() ?? '',
+        sla: cells[1]?.textContent?.trim() ?? '',
+        reason: cells[2]?.textContent ?? '',
       }
     }),
   )
@@ -30,6 +31,7 @@ test('the "Needs attention" view lists only breached, at-risk or unassigned high
     const late = /Breached|At risk/.test(row.sla)
     const unownedHigh = row.priority === 'High' && row.assignee === 'Unassigned'
     expect(late || unownedHigh, JSON.stringify(row)).toBe(true)
+    expect(row.reason).toMatch(/Breached|At risk|High · unassigned/)
   }
 
   const everything = (await (await request.get('/api/tickets?pageSize=100')).json()) as PagedResult<TicketSummary>
