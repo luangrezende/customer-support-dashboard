@@ -17,6 +17,7 @@ await app.Services.InitializeDatabaseAsync(reset: args.Contains("--reset-db"));
 
 app.UseExceptionHandler();
 app.UseCors(ApiServiceCollectionExtensions.CorsPolicy);
+app.UseRateLimiter();
 
 app.MapOpenApi();
 app.MapScalarApiReference("/docs");

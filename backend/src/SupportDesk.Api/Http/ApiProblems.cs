@@ -47,6 +47,7 @@ internal static class ApiProblems
         ErrorCodes.ValidationFailed => StatusCodes.Status400BadRequest,
         ErrorCodes.TicketNotFound or ErrorCodes.CommentNotFound => StatusCodes.Status404NotFound,
         ErrorCodes.TicketVersionConflict => StatusCodes.Status409Conflict,
+        ErrorCodes.RateLimited => StatusCodes.Status429TooManyRequests,
         _ => StatusCodes.Status500InternalServerError,
     };
 }
