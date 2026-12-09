@@ -13,7 +13,7 @@ const ROWS = 8
       aria-hidden="true"
     >
       <span class="flex w-10 shrink-0 justify-center lg:pl-2"><span class="size-4 rounded-[0.25rem] bg-line" /></span>
-      <span class="hidden w-32 shrink-0 px-3 lg:block xl:w-34"><span class="block h-1 w-12 rounded-full bg-line" /></span>
+      <span class="hidden w-38 shrink-0 px-3 lg:block"><span class="block h-1 w-12 rounded-full bg-line" /></span>
       <span class="flex min-w-0 flex-1 flex-col gap-2 lg:px-3">
         <span class="h-3 rounded bg-line" :style="{ width: `${40 + ((row * 17) % 35)}%` }" />
         <span class="h-2.5 w-40 max-w-full rounded bg-sunken" />

@@ -57,7 +57,7 @@ function cardClass(ticket: TicketSummary): string {
         <span class="mt-0.5 line-clamp-2 font-medium text-ink">{{ ticket.title }}</span>
       </button>
       <TicketRowMenu :id="ticket.id" @action="(action) => emit('action', ticket, action)" />
-      <div class="col-start-2 col-end-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-3 pb-2">
+      <div class="col-start-2 col-end-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pr-2 pb-2">
         <SlaBadge :created-at="ticket.createdAt" :due-at="ticket.dueAt" :resolved-at="ticket.resolvedAt" :now="now" />
         <PriorityLabel :priority="ticket.priority" />
         <StatusBadge :status="ticket.status" />

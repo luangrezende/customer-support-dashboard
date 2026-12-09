@@ -45,7 +45,7 @@ const TRIGGER = 'border-white/20! bg-white/10! text-white! hover:bg-white/15! di
       <X class="size-4" aria-hidden="true" />
     </button>
     <span class="hidden h-5 w-px bg-white/20 sm:block" aria-hidden="true" />
-    <div class="col-span-2 grid grid-cols-3 gap-2 sm:flex">
+    <div class="col-span-2 flex gap-2 max-sm:[&>*]:flex-auto">
       <MenuButton
         label="Set status"
         :items="statusItems"

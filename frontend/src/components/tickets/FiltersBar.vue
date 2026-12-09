@@ -120,7 +120,7 @@ defineExpose({
 
 <template>
   <div class="flex flex-col gap-2 border-b border-line p-3 lg:flex-row lg:flex-wrap lg:items-center" role="search">
-    <div class="relative lg:w-80">
+    <div class="relative lg:w-60 xl:w-96">
       <label for="ticket-search" class="sr-only">Search tickets</label>
       <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
       <input
@@ -137,14 +137,13 @@ defineExpose({
       <kbd v-if="!search" class="kbd absolute top-1/2 right-2.5 -translate-y-1/2" aria-hidden="true">/</kbd>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+    <div class="flex flex-wrap items-center gap-2">
       <MultiSelect v-model="status" label="Status" :options="statusOptions" />
       <MultiSelect v-model="priority" label="Priority" :options="priorityOptions" />
       <MultiSelect v-model="category" label="Category" :options="categoryOptions" />
       <MultiSelect v-model="sla" label="SLA" :options="slaOptions" />
       <SelectMenu
         v-model="assignee"
-        class="col-span-2 sm:col-span-1"
         label="Assignee"
         filter
         :options="assigneeOptions"

@@ -40,9 +40,9 @@ interface Column {
   sortField?: SortField
 }
 
-// Narrower fixed columns between lg and xl leave the title at least ~320 px at 1024.
+// SLA fits "12h overdue" beside the runway; narrower columns between lg and xl keep the title ~300 px at 1024.
 const COLUMNS: Column[] = [
-  { label: 'SLA due', className: 'w-32 xl:w-34', sortField: 'dueAt' },
+  { label: 'SLA due', className: 'w-38', sortField: 'dueAt' },
   { label: 'Ticket', className: 'w-auto' },
   { label: 'Status', className: 'w-30 xl:w-32', sortField: 'status' },
   { label: 'Priority', className: 'w-24 xl:w-26', sortField: 'priority' },
@@ -84,7 +84,7 @@ function onRowClick(id: number, event: MouseEvent): void {
 
 <template>
   <table
-    class="w-full min-w-[940px] table-fixed border-separate border-spacing-0 text-body"
+    class="w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-body"
     :aria-busy="busy || undefined"
     :class="{ 'opacity-60': busy }"
   >

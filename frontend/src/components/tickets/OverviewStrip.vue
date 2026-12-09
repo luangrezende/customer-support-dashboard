@@ -134,7 +134,7 @@ const TONES = { breach: 'text-breach font-medium', risk: 'text-risk font-medium'
       <BaseButton size="sm" class="ml-auto" @click="emit('retry')">Retry</BaseButton>
     </div>
 
-    <div v-else-if="!overview" role="status" class="grid grid-cols-2 gap-px bg-line lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+    <div v-else-if="!overview" role="status" class="grid grid-cols-2 gap-px bg-line lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]">
       <span class="sr-only">Loading the summary</span>
       <div v-for="cell in 4" :key="cell" class="h-26 bg-surface px-4 py-3" aria-hidden="true">
         <span class="block h-3 w-24 rounded bg-sunken motion-safe:animate-pulse" />
@@ -144,7 +144,7 @@ const TONES = { breach: 'text-breach font-medium', risk: 'text-risk font-medium'
     </div>
 
     <nav v-else aria-label="Overview">
-      <ul class="grid grid-cols-2 gap-px bg-line lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+      <ul class="grid grid-cols-2 gap-px bg-line lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]">
         <li
           v-for="cell in cells"
           :key="cell.label"
