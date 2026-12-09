@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { asApiError, isAbortError, userMessage, type ApiError } from '@/api/http'
 import { ticketsApi } from '@/api/tickets'
 import { createDefaultQuery, queryKey } from '@/lib/ticketQuery'
-import { ticketNumber } from '@/lib/ticketMeta'
+import { PRIORITY_META, STATUS_META, ticketNumber } from '@/lib/ticketMeta'
 import type { TicketQuery } from '@/types/query'
 import type {
   BulkUpdateRequest,
@@ -16,7 +16,30 @@ import { useToastStore } from './toasts'
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-export type BulkChanges = Omit<BulkUpdateRequest, 'items'>
+/** One field per bulk action, so the change can be described and undone. */
+export type BulkChanges =
+  | { status: NonNullable<BulkUpdateRequest['status']> }
+  | { priority: NonNullable<BulkUpdateRequest['priority']> }
+  | { assignee: string | null }
+
+type BulkField = 'status' | 'priority' | 'assignee'
+
+function bulkField(changes: BulkChanges): BulkField {
+  if ('status' in changes) return 'status'
+  if ('priority' in changes) return 'priority'
+  return 'assignee'
+}
+
+function describeBulk(count: number, changes: BulkChanges): string {
+  const subject = `${count} ${count === 1 ? 'ticket' : 'tickets'}`
+  if ('status' in changes) return `${subject} set to ${STATUS_META[changes.status].label}`
+  if ('priority' in changes) return `${subject} set to ${PRIORITY_META[changes.priority].label} priority`
+  return changes.assignee ? `${subject} assigned to ${changes.assignee}` : `${subject} unassigned`
+}
+
+function conflictMessage(prefix: string, ids: number[]): string {
+  return `${prefix}: ${ids.length ? ids.map(ticketNumber).join(', ') : 'some tickets'} changed since the list loaded.`
+}
 
 /**
  * Starts requests that supersede each other: a new one aborts the previous, and a response that
@@ -150,6 +173,8 @@ export const useTicketsStore = defineStore('tickets', () => {
   async function bulkUpdate(changes: BulkChanges): Promise<boolean> {
     const selected = items.value.filter((ticket) => selectedIds.value.has(ticket.id))
     if (selected.length === 0 || bulkSaving.value) return false
+    const field = bulkField(changes)
+    const previous = selected.map((ticket) => ({ id: ticket.id, value: ticket[field] }))
     bulkSaving.value = true
     try {
       const { updated } = await ticketsApi.bulkUpdate({
@@ -157,14 +182,16 @@ export const useTicketsStore = defineStore('tickets', () => {
         ...changes,
       })
       replaceRows(updated)
-      toasts.success(`Updated ${updated.length} ${updated.length === 1 ? 'ticket' : 'tickets'}.`)
+      toasts.success(`${describeBulk(updated.length, changes)}.`, {
+        label: 'Undo',
+        run: () => void undoBulk(field, previous, updated),
+      })
       void loadOverview()
       return true
     } catch (caught) {
       const failure = asApiError(caught)
       if (failure.isConflict) {
-        const ids = failure.conflictIds.map(ticketNumber).join(', ')
-        toasts.error(`Nothing was changed: ${ids || 'some tickets'} changed since the list loaded. Review and try again.`)
+        toasts.error(`${conflictMessage('Nothing was changed', failure.conflictIds)} Review and try again.`)
         void refresh()
       } else {
         toasts.error(userMessage(failure))
@@ -172,6 +199,41 @@ export const useTicketsStore = defineStore('tickets', () => {
       return false
     } finally {
       bulkSaving.value = false
+    }
+  }
+
+  /**
+   * Puts each ticket back to its own previous value. Tickets that shared a value go in one batch,
+   * each carrying the version the bulk change returned, so anything edited since is not overwritten.
+   */
+  async function undoBulk(
+    field: BulkField,
+    previous: { id: number; value: string | null }[],
+    updated: TicketSummary[],
+  ): Promise<void> {
+    const versions = new Map(updated.map((ticket) => [ticket.id, ticket.version]))
+    const groups = new Map<string | null, number[]>()
+    for (const { id, value } of previous) groups.set(value, [...(groups.get(value) ?? []), id])
+
+    try {
+      for (const [value, ids] of groups) {
+        const result = await ticketsApi.bulkUpdate({
+          items: ids.map((id) => ({ id, version: versions.get(id) ?? 0 })),
+          [field]: value,
+        })
+        replaceRows(result.updated)
+      }
+      toasts.success('Bulk change undone.')
+    } catch (caught) {
+      const failure = asApiError(caught)
+      toasts.error(
+        failure.isConflict
+          ? `${conflictMessage('Could not undo', failure.conflictIds)} Their current values were kept.`
+          : `Could not undo. ${userMessage(failure)}`,
+      )
+      void load()
+    } finally {
+      void loadOverview()
     }
   }
 

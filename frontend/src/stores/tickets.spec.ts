@@ -120,7 +120,7 @@ describe('tickets store', () => {
       assignee: null,
     })
     expect(store.items.map((ticket) => ticket.version)).toEqual([4, 8])
-    expect(useToastStore().toasts.at(-1)?.message).toBe('Updated 2 tickets.')
+    expect(useToastStore().toasts.at(-1)).toMatchObject({ message: '2 tickets unassigned.', action: { label: 'Undo' } })
   })
 
   it('names the conflicting tickets and refetches when a bulk change is rejected', async () => {
@@ -143,5 +143,67 @@ describe('tickets store', () => {
 
     expect(applied).toBe(false)
     expect(useToastStore().toasts.at(-1)?.message).toContain('#1002 changed since the list loaded')
+  })
+
+  describe('bulk undo', () => {
+    async function closeTwoTickets() {
+      const store = useTicketsStore()
+      fetchMock.mockResolvedValueOnce(
+        json(page([makeSummary({ status: 'Open', version: 3 }), makeSummary({ id: 1002, status: 'InProgress', version: 7 })])),
+      )
+      await store.setQuery(createDefaultQuery())
+      store.setPageSelected(true)
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === '/api/tickets/bulk'
+            ? json({ updated: [makeSummary({ status: 'Closed', version: 4 }), makeSummary({ id: 1002, status: 'Closed', version: 8 })] })
+            : json({ open: 0 }),
+        ),
+      )
+      await store.bulkUpdate({ status: 'Closed' })
+      fetchMock.mockReset()
+      return { store, toasts: useToastStore() }
+    }
+
+    it('restores each ticket to its own previous value using the versions the change returned', async () => {
+      const { store, toasts } = await closeTwoTickets()
+      fetchMock.mockImplementation((url: string, init: RequestInit) => {
+        if (url !== '/api/tickets/bulk') return Promise.resolve(json({ open: 0 }))
+        const body = JSON.parse(String(init.body)) as { items: { id: number; version: number }[]; status: 'Open' }
+        return Promise.resolve(
+          json({ updated: body.items.map(({ id, version }) => makeSummary({ id, status: body.status, version: version + 1 })) }),
+        )
+      })
+
+      toasts.runAction(toasts.toasts.at(-1)!)
+      await vi.waitFor(() => expect(toasts.toasts.at(-1)?.message).toBe('Bulk change undone.'))
+
+      const bulkBodies = fetchMock.mock.calls.map((call) => recorded(call)).filter((call) => call.url === '/api/tickets/bulk')
+      expect(bulkBodies.map((call) => call.body)).toEqual([
+        { items: [{ id: 1001, version: 4 }], status: 'Open' },
+        { items: [{ id: 1002, version: 8 }], status: 'InProgress' },
+      ])
+      expect(store.items.map((ticket) => ticket.status)).toEqual(['Open', 'InProgress'])
+    })
+
+    it('keeps the current values and says so when a ticket changed before the undo', async () => {
+      const { toasts } = await closeTwoTickets()
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === '/api/tickets/bulk'
+            ? problem(409, { code: 'TICKET_VERSION_CONFLICT', title: 'Conflict', conflicts: [1001] })
+            : url === '/api/tickets/overview'
+              ? json({ open: 0 })
+              : json(page([makeSummary({ status: 'Resolved', version: 9 })])),
+        ),
+      )
+
+      toasts.runAction(toasts.toasts.at(-1)!)
+      await vi.waitFor(() => expect(toasts.toasts.at(-1)?.tone).toBe('error'))
+
+      expect(toasts.toasts.at(-1)?.message).toBe(
+        'Could not undo: #1001 changed since the list loaded. Their current values were kept.',
+      )
+    })
   })
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string">
-import { ChevronDown } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
+import { moveFocus, usePopover } from '@/composables/usePopover'
+import DropdownTrigger from './DropdownTrigger.vue'
 
 const props = defineProps<{
   label: string
@@ -9,10 +10,16 @@ const props = defineProps<{
 
 const model = defineModel<T[]>({ required: true })
 
-const open = ref(false)
 const root = useTemplateRef<HTMLElement>('root')
-const trigger = useTemplateRef<HTMLButtonElement>('trigger')
+const trigger = useTemplateRef<InstanceType<typeof DropdownTrigger>>('trigger')
+const panel = useTemplateRef<HTMLElement>('panel')
 const panelId = useId()
+
+const { open, onFocusOut, onEscape } = usePopover(
+  root,
+  () => trigger.value?.$el ?? null,
+  () => panel.value?.querySelector<HTMLInputElement>('input')?.focus(),
+)
 
 const summary = computed(() => {
   if (model.value.length === 0) return props.label
@@ -27,56 +34,39 @@ function toggle(value: T, checked: boolean): void {
   model.value = props.options.map((option) => option.value).filter((candidate) => next.has(candidate))
 }
 
-function close(returnFocus: boolean): void {
-  open.value = false
-  if (returnFocus) trigger.value?.focus()
-}
-
-function onPointerDown(event: PointerEvent): void {
-  if (event.target instanceof Node && !root.value?.contains(event.target)) close(false)
-}
-
-watch(open, async (isOpen) => {
-  if (isOpen) {
-    document.addEventListener('pointerdown', onPointerDown)
-    await nextTick()
-    root.value?.querySelector<HTMLInputElement>('input')?.focus()
-  } else {
-    document.removeEventListener('pointerdown', onPointerDown)
+function onTriggerKeydown(event: KeyboardEvent): void {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    open.value = true
   }
-})
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown))
-
-function onFocusOut(event: FocusEvent): void {
-  if (open.value && event.relatedTarget instanceof Node && !root.value?.contains(event.relatedTarget)) close(false)
 }
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown.esc.stop="close(true)" @focusout="onFocusOut">
-    <button
+  <div ref="root" class="relative" @keydown.esc="onEscape" @focusout="onFocusOut">
+    <DropdownTrigger
       ref="trigger"
-      type="button"
-      class="inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-md border bg-white px-3 text-sm sm:min-h-9 sm:w-auto"
-      :class="model.length ? 'border-indigo-300 text-indigo-800' : 'border-slate-300 text-slate-800'"
+      :active="model.length > 0"
       :aria-expanded="open"
       :aria-controls="panelId"
       :aria-label="model.length ? `${label}: ${model.length} selected` : label"
       @click="open = !open"
+      @keydown="onTriggerKeydown"
     >
-      <span class="truncate">{{ summary }}</span>
-      <ChevronDown class="size-4 shrink-0 text-slate-500" aria-hidden="true" />
-    </button>
+      {{ summary }}
+    </DropdownTrigger>
     <fieldset
       v-show="open"
       :id="panelId"
+      ref="panel"
       class="absolute left-0 z-20 mt-1 min-w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg"
+      @keydown="moveFocus(panel, $event, 'input')"
     >
       <legend class="sr-only">{{ label }}</legend>
       <label
         v-for="option in options"
         :key="option.value"
-        class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded px-2.5 text-sm text-slate-800 hover:bg-slate-50 sm:min-h-9"
+        class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded px-2.5 text-sm text-slate-800 hover:bg-slate-50 has-focus-visible:bg-indigo-50 sm:min-h-9"
       >
         <input
           type="checkbox"
