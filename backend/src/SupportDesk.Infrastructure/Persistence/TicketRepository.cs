@@ -187,12 +187,11 @@ public sealed class TicketRepository(SupportDeskDbContext db) : ITicketRepositor
             .Select(t => t.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        // Throughput comes from the history, not from ResolvedAt: reopening a ticket clears ResolvedAt, which
-        // would otherwise erase the day it was originally resolved. TicketPatcher writes these events.
-        var resolvedStatus = nameof(TicketStatus.Resolved);
-        var resolved = await db.Events.AsNoTracking()
-            .Where(e => e.Kind == TicketEventKind.Updated && e.Field == "status" && e.To == resolvedStatus && e.At >= since)
-            .Select(e => e.At)
+        // Same definition as "resolved today": the day of the ticket's current ResolvedAt, which covers Resolved and
+        // Closed and drops tickets that were reopened.
+        var resolved = await db.Tickets.AsNoTracking()
+            .Where(t => t.ResolvedAt >= since)
+            .Select(t => t.ResolvedAt!.Value)
             .ToListAsync(cancellationToken);
 
         return Enumerable.Range(0, TrendDays)

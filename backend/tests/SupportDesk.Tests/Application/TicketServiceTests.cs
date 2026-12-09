@@ -360,7 +360,7 @@ public sealed class TicketServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Resolutions_in_the_trend_come_from_history_so_a_reopened_ticket_still_counts()
+    public async Task A_reopened_ticket_no_longer_counts_as_resolved_in_the_trend()
     {
         var ticket = await _env.CreateAsync();
         var resolved = (await _env.Tickets.UpdateAsync(
@@ -371,7 +371,7 @@ public sealed class TicketServiceTests : IDisposable
 
         var trend = (await _env.Tickets.GetOverviewAsync(CancellationToken.None)).Trend;
 
-        Assert.Equal(1, trend[^2].Resolved);
+        Assert.Equal(0, trend[^2].Resolved);
         Assert.Equal(0, trend[^1].Resolved);
         Assert.Equal(1, trend[^2].Created);
     }
