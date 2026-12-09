@@ -192,7 +192,7 @@ frontend/
   - Shortcuts: `/` search, `N` new ticket, `Esc` close. The single-key ones can be turned off from the keyboard menu in the header; `Esc` always works.
   - Focus returns to where it was after closing a dialog or the drawer.
   - Unsaved edits are not lost by accident.
-  - Below 1024 px wide the table becomes a card list.
+  - Below 1024 px wide the table becomes a card list. On a phone the new ticket form fills the screen with its actions pinned, the page behind a dialog stays still, and menus open upwards or shift sideways to stay on screen.
 - **Tests at three levels:** unit tests for the domain and UI logic, API integration tests over a real database, and end-to-end tests that drive the browser against the running API.
 
 ## Running it in production
@@ -244,7 +244,7 @@ npm run e2e                                          # Playwright, starts its ow
 npm run build                                        # production build
 ```
 
-The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`. To run it against a deployed instance instead, set `E2E_BASE_URL=https://host`; the tests change data there.
+The end-to-end suite uses ports 5080 and 5173. To run it while the app is already up, give it others: `E2E_API_PORT=5081 E2E_WEB_PORT=5174 npm run e2e`. To run it against a deployed instance instead, set `E2E_BASE_URL=https://host`; the tests change data there, and they write faster than the default rate limit allows one client (`RateLimiting:Writes`), so raise it on that instance first. The local run raises it for its own API.
 
 Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with development overrides in `appsettings.Development.json`:
 

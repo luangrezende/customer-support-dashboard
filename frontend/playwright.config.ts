@@ -56,6 +56,9 @@ export default defineConfig({
         ConnectionStrings__SupportDesk: `Data Source=${databaseFile}`,
         Assist__Mode: 'Rules',
         ASPNETCORE_ENVIRONMENT: 'Development',
+        // One browser from one address creates tickets far faster than a person; the API's per-client limits would stop it.
+        RateLimiting__Reads__PermitLimit: '100000',
+        RateLimiting__Writes__PermitLimit: '100000',
       },
     },
     {
