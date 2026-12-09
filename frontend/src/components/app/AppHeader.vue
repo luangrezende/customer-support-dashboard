@@ -27,7 +27,8 @@ const firstName = computed(() => currentUser.value.split(/\s+/)[0] ?? currentUse
           <rect x="6" y="13.5" width="12" height="2.5" rx="1.25" fill="#fff" fill-opacity="0.35" />
           <rect x="6" y="13.5" width="4" height="2.5" rx="1.25" fill="#fff" />
         </svg>
-        <span class="text-title font-semibold tracking-tight">Support Desk</span>
+        <!-- Below sm the header holds the user picker and New ticket, so the name stays for screen readers only. -->
+        <span class="text-title font-semibold tracking-tight whitespace-nowrap max-sm:sr-only">Support Desk</span>
       </a>
 
       <!-- Room for page status such as "Updated 2 min ago". -->
