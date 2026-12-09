@@ -2,7 +2,7 @@
 
 A customer support dashboard for support managers. It shows what needs a response first, who is working on what, and which tickets are about to miss their SLA. Tickets can be updated without overwriting a teammate's change. The backend is an ASP.NET Core Web API and the frontend is a Vue 3 single-page app.
 
-![Support Desk dashboard: overview tiles, team workload, 7-day trend and the ticket list](docs/screenshots/dashboard.png)
+![Support Desk dashboard: summary band, team workload, 7-day trend and the ticket list with SLA bars](docs/screenshots/dashboard.png)
 
 ## What it does
 
@@ -11,23 +11,25 @@ A customer support dashboard for support managers. It shows what needs a respons
   - Filter by status, priority, category, SLA state, assignee and created or resolved dates.
   - Search across the title, description, customer name and customer email.
   - Every filter lives in the URL, so a filtered view can be bookmarked or shared.
-- **Overview tiles:** open, in progress, high priority, at risk, breached, unassigned, created today and resolved today. Each tile opens the matching list.
+- **Summary band:** needs attention (split into breached, at risk and high priority with nobody assigned), unassigned, open backlog (open, in progress, high priority) and resolved today next to tickets created today. Every number opens the matching list.
 - **Needs attention queue:** active tickets that are breached, at risk, or high priority with nobody assigned, ordered by SLA due date.
 - **Team workload:** each agent's active tickets, split into breached, at risk and on track. Clicking an agent filters the list to their tickets.
 - **7-day trend:** tickets created against tickets resolved, per day.
 - **Ticket drawer at `/tickets/:id`:**
   - Every field is shown and editable, either inline or through an edit form.
   - The activity history records who changed what and when.
-  - Comments show the author and time.
+  - Comments show the author and time, and the customer's own messages are marked.
+  - Closing the drawer with an unsent comment asks before discarding it.
   - Delete asks for confirmation.
   - The drawer has its own URL, so a ticket can be linked directly.
+- **Row actions:** each row has a menu to open, edit or delete the ticket without leaving the list.
 - **Bulk changes:** status, priority or assignee for up to 100 tickets at once. Either every ticket changes or none do.
 - **No silent overwrites:** every write carries the version of the ticket it was based on. If someone else changed the ticket first, the API answers `409` and the UI asks you to reload instead of overwriting their work.
-- **SLA tracking:** each priority has a resolution target (High 8 h, Medium 24 h, Low 72 h). A ticket is on track, at risk (last 25% of its window), breached, or met.
+- **SLA tracking:** each priority has a resolution target (High 8 h, Medium 24 h, Low 72 h). A ticket is on track, at risk (last 25% of its window), breached, or met. Each ticket shows a bar with how much of its window is used.
 - **Assist:**
-  - **What it does:** summarizes a ticket with a suggested next step, drafts a reply that can be inserted into the comment box, and suggests priority and category while a new ticket is being written.
+  - **What it does:** summarizes where a ticket's conversation stands with a suggested next step, drafts a reply into the comment box for review, and suggests priority and category while a new ticket is being written.
   - **How it runs:** a rules engine by default. With an Anthropic API key it uses a Claude model with schema-constrained output, and falls back to the rules engine when the provider fails or times out.
-  - **Labels and control:** every suggestion is labeled Model or Rules. Nothing is applied without a click.
+  - **Labels and control:** every suggestion says whether it came from the model or the built-in rules. Nothing is sent or applied without a click.
 
 ## Quick start
 
@@ -58,7 +60,7 @@ Interactive API docs (OpenAPI with Scalar) are served at http://localhost:5080/d
 | Method and path | Purpose |
 |---|---|
 | `GET /api/tickets` | List with filters, search, sorting and paging |
-| `GET /api/tickets/overview` | Tile counts, team workload and the 7-day trend |
+| `GET /api/tickets/overview` | Summary counts, team workload and the 7-day trend |
 | `GET /api/tickets/{id}` | Ticket with its comments and history |
 | `POST /api/tickets` | Create a ticket |
 | `PATCH /api/tickets/{id}` | Change only the fields sent, with `version` |
@@ -142,7 +144,7 @@ frontend/
   - The URL owns filters, sorting, paging and the open ticket.
   - Pinia holds what the server returned.
   - Responses that arrive out of order are dropped.
-  - After every change the list and the tiles are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible.
+  - After every change the list and the summary are fetched again, because the server owns the filter rules, and the dashboard refreshes every minute while it is visible.
 - **Assist safety:**
   - Ticket text is sent as data inside a JSON payload. The prompt treats it as untrusted, never as instructions.
   - Emails, phone numbers, card numbers, credentials and the customer name are masked before anything leaves the server. The masking is best effort, not anonymization.
@@ -153,7 +155,7 @@ frontend/
 
 - **Needs attention queue and SLA states:** a list sorted by creation date does not tell a manager what to do first; due dates and the at-risk window do.
 - **Team workload and 7-day trend:** they answer "who can take this ticket?" and "are we keeping up?" without leaving the page.
-- **Overview tiles that open filtered lists:** every number on the page is one click from the tickets behind it.
+- **Summary numbers that open filtered lists:** every number on the page is one click from the tickets behind it.
 - **Protection against overwriting changes:** the first thing that goes wrong when several people work the same queue.
 - **Bulk changes:** closing or reassigning tickets one by one is the slowest part of a morning clean-up.
 - **Assist:** summaries and reply drafts save time on long threads, and triage hints keep new tickets consistent. Assist works without a key and never acts on its own.
@@ -162,7 +164,7 @@ frontend/
   - Shortcuts: `/` search, `N` new ticket, `Esc` close.
   - Focus returns to where it was after closing a dialog or the drawer.
   - Unsaved edits are not lost by accident.
-  - Phones get a card layout.
+  - Below 1024 px wide the table becomes a card list.
 - **Tests at three levels:** unit tests for the domain and UI logic, API integration tests over a real database, and end-to-end tests that drive the browser against the running API.
 
 ## What I would improve with more time
