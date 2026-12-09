@@ -26,6 +26,8 @@
   --color-ink-subtle: #6b6560;
   /* Icons and graphics only, never text: 3.5:1 on surface. */
   --color-ink-faint: #8f8983;
+  /* Borders of inputs, checkboxes and dropdown triggers: 3.5:1 on surface (WCAG 1.4.11). */
+  --color-control-line: #8f8983;
 
   --color-accent: #0f5f73;
   --color-accent-hover: #0b4f60;
@@ -122,7 +124,7 @@
   }
 
   .form-control {
-    @apply block min-h-control w-full rounded-control border border-line-strong bg-surface px-2.5 text-body text-ink placeholder:text-ink-subtle hover:border-ink-faint;
+    @apply block min-h-control w-full rounded-control border border-control-line bg-surface px-2.5 text-body text-ink placeholder:text-ink-subtle hover:border-ink-subtle;
   }
 
   .form-control:focus-visible {
@@ -162,6 +164,17 @@
   .menu-item:focus,
   .menu-item:has(:focus-visible) {
     @apply bg-accent-soft;
+    outline: none;
+  }
+
+  /* The soft fill alone is 1.1:1 against the panel, so keyboard focus gets a ring inside the row. */
+  .menu-item:focus-visible,
+  .menu-item:has(:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .menu-item:has(:focus-visible) :focus-visible {
     outline: none;
   }
 
