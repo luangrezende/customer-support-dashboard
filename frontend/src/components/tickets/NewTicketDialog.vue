@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { LoaderCircle, Sparkles, X } from 'lucide-vue-next'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { assistApi } from '@/api/assist'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import FormField from '@/components/ui/FormField.vue'
 import SourcePill from '@/components/ui/SourcePill.vue'
 import { useAsyncTask } from '@/composables/useAsyncTask'
+import { focusFirstInvalid } from '@/lib/focus'
 import {
   fieldErrorsFromServer,
   TICKET_LIMITS,
@@ -34,6 +35,7 @@ const errors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
 const submitted = ref(false)
 const saving = ref(false)
+const form = useTemplateRef<HTMLFormElement>('form')
 
 watch(
   () => props.open,
@@ -78,7 +80,10 @@ async function submit(): Promise<void> {
   submitted.value = true
   formError.value = null
   errors.value = validateTicketForm(values)
-  if (Object.keys(errors.value).length > 0) return
+  if (Object.keys(errors.value).length > 0) {
+    void focusFirstInvalid(form.value)
+    return
+  }
 
   const fields = trimValues(values)
   saving.value = true
@@ -99,12 +104,13 @@ async function submit(): Promise<void> {
   }
   errors.value = fieldErrorsFromServer(result.error.fieldErrors)
   formError.value = Object.keys(errors.value).length ? null : result.error.message
+  void focusFirstInvalid(form.value)
 }
 </script>
 
 <template>
   <AppDialog :open="open" labelledby="new-ticket-title" wide @close="emit('close')">
-    <form novalidate @submit.prevent="submit">
+    <form ref="form" novalidate @submit.prevent="submit">
       <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
         <h2 id="new-ticket-title" class="text-base font-semibold text-slate-900">New ticket</h2>
         <BaseButton size="sm" variant="ghost" aria-label="Close" @click="emit('close')">

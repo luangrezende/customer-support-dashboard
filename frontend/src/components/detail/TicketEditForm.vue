@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref, useTemplateRef } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import FormField from '@/components/ui/FormField.vue'
+import { focusFirstInvalid } from '@/lib/focus'
 import {
   fieldErrorsFromServer,
   TICKET_LIMITS,
@@ -29,6 +30,10 @@ const values = reactive<TicketFormValues>({
 const errors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
 const saving = ref(false)
+const form = useTemplateRef<HTMLFormElement>('form')
+const titleInput = useTemplateRef<HTMLInputElement>('titleInput')
+
+onMounted(() => titleInput.value?.focus())
 
 /** PATCH carries only what changed, so a concurrent edit to another field is not overwritten. */
 function changedFields(): TicketChanges {
@@ -44,7 +49,10 @@ function changedFields(): TicketChanges {
 async function submit(): Promise<void> {
   formError.value = null
   errors.value = validateTicketForm(values)
-  if (Object.keys(errors.value).length > 0) return
+  if (Object.keys(errors.value).length > 0) {
+    void focusFirstInvalid(form.value)
+    return
+  }
 
   const changes = changedFields()
   if (Object.keys(changes).length === 0) {
@@ -64,17 +72,18 @@ async function submit(): Promise<void> {
   } else {
     errors.value = fieldErrorsFromServer(result.error.fieldErrors)
     formError.value = Object.keys(errors.value).length ? null : result.error.message
+    void focusFirstInvalid(form.value)
   }
 }
 </script>
 
 <template>
-  <form class="space-y-4" novalidate @submit.prevent="submit">
+  <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
     <p v-if="formError" role="alert" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
       {{ formError }}
     </p>
     <FormField v-slot="{ control }" label="Title" :error="errors.title">
-      <input v-bind="control" v-model="values.title" class="form-control" :maxlength="TICKET_LIMITS.titleMax" />
+      <input ref="titleInput" v-bind="control" v-model="values.title" class="form-control" :maxlength="TICKET_LIMITS.titleMax" />
     </FormField>
     <FormField v-slot="{ control }" label="Description" :error="errors.description">
       <textarea

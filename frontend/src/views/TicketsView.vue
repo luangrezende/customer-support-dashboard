@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CircleAlert, Inbox, Plus, SearchX } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import AppHeader from '@/components/app/AppHeader.vue'
 import BulkBar from '@/components/tickets/BulkBar.vue'
@@ -59,6 +59,32 @@ const currentUser = computed({
 
 const showSkeleton = computed(() => status.value === 'loading' && items.value.length === 0)
 const busy = computed(() => status.value === 'loading' && items.value.length > 0)
+
+// Where the open ticket sat in the list, so focus can land on its neighbour once it is deleted.
+let openIndex = -1
+watch([openTicketId, items], ([id]) => {
+  if (id !== null) {
+    const index = items.value.findIndex((ticket) => ticket.id === id)
+    if (index !== -1) openIndex = index
+  }
+})
+
+watch(
+  openTicketId,
+  async (id, previous) => {
+    if (id !== null || previous == null) return
+    await nextTick()
+    const fallback = items.value[Math.min(openIndex, items.value.length - 1)]
+    const target =
+      titleButton(previous) ?? (fallback ? titleButton(fallback.id) : null) ?? document.getElementById('ticket-queue')
+    target?.focus()
+  },
+  { flush: 'post' },
+)
+
+function titleButton(id: number): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-ticket-title="${id}"]`)
+}
 
 function onSort(field: SortField): void {
   void updateQuery(nextSort(query.value, field))

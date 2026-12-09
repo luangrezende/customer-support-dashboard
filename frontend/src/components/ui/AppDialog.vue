@@ -1,32 +1,49 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef, watch } from 'vue'
+import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 
 const {
   open,
   labelledby,
   variant = 'modal',
   wide = false,
+  restoreFocus = true,
 } = defineProps<{
   open: boolean
   labelledby: string
   variant?: 'modal' | 'drawer'
   wide?: boolean
+  /** Off when the parent decides where focus lands (the drawer's row may be gone after a delete). */
+  restoreFocus?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 
+let opener: HTMLElement | null = null
+
 // showModal() gives focus containment, Esc handling and an inert page behind for free.
 function sync(): void {
   const element = dialog.value
   if (!element) return
-  if (open && !element.open) element.showModal()
-  else if (!open && element.open) element.close()
+  if (open && !element.open) {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    element.showModal()
+  } else if (!open && element.open) {
+    element.close()
+    returnFocus()
+  }
+}
+
+// Runs once the dialog is closed or removed, when the page behind is no longer inert.
+function returnFocus(): void {
+  if (restoreFocus && opener?.isConnected) opener.focus()
+  opener = null
 }
 
 onMounted(sync)
 watch(() => open, sync, { flush: 'post' })
+onUnmounted(returnFocus)
 
 /** The parent owns `open`; Esc only asks to close so unsaved work can intercept it. */
 function onCancel(event: Event): void {

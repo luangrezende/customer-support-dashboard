@@ -72,7 +72,7 @@ async function confirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog open variant="drawer" labelledby="ticket-drawer-title" @close="requestClose">
+  <AppDialog open variant="drawer" labelledby="ticket-drawer-title" :restore-focus="false" @close="requestClose">
     <header class="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
       <div class="min-w-0 flex-1">
         <p class="flex items-center gap-2 text-xs text-slate-600">
