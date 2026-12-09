@@ -102,3 +102,17 @@ async function toApiError(response: Response): Promise<ApiError> {
 function isRecord(value: unknown): value is ProblemDetails {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
+export function asApiError(error: unknown): ApiError {
+  return error instanceof ApiError ? error : new ApiError(0, 'UNKNOWN_ERROR', 'Something unexpected happened.')
+}
+
+/** Message suitable for a toast or an inline error, without leaking server internals. */
+export function userMessage(error: unknown): string {
+  const apiError = asApiError(error)
+  if (apiError.code === 'INTERNAL_ERROR') {
+    const reference = apiError.traceId ? ` Reference: ${apiError.traceId}.` : ''
+    return `Something went wrong on our side.${reference}`
+  }
+  return apiError.message
+}
