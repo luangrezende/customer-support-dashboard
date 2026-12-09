@@ -1,5 +1,7 @@
 # Support Desk
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/luangrezende/customer-support-dashboard?quickstart=1)
+
 A customer support dashboard for support managers. It shows what needs a response first, who is working on what, and which tickets are about to miss their SLA. Tickets can be updated without overwriting a teammate's change. The backend is an ASP.NET Core Web API and the frontend is a Vue 3 single-page app.
 
 ![Support Desk dashboard: summary band, team workload, 7-day trend and the ticket list with SLA bars](docs/screenshots/dashboard.png)
@@ -45,7 +47,9 @@ A customer support dashboard for support managers. It shows what needs a respons
 
 ## Quick start
 
-Requirements: .NET 10 SDK and Node.js 22.12 or later (tested on Node 24).
+**In the browser, nothing to install:** [open the repository in GitHub Codespaces](https://codespaces.new/luangrezende/customer-support-dashboard?quickstart=1). The container builds the API and the UI, starts both, and opens the app in a new tab; the first start takes a few minutes. If the tab does not open, use the "Support Desk" entry (port 5173) in the Ports panel. The codespace runs on the visitor's own GitHub account.
+
+**On your machine:** requires the .NET 10 SDK and Node.js 22.12 or later (tested on Node 24).
 
 ```console
 git clone https://github.com/luangrezende/customer-support-dashboard.git

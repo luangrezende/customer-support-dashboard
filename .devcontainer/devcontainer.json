@@ -1,0 +1,17 @@
+{
+  "name": "Support Desk",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:1-10.0",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+  },
+  "forwardPorts": [5173, 5080],
+  "portsAttributes": {
+    "5173": { "label": "Support Desk", "onAutoForward": "openBrowser" },
+    "5080": { "label": "API", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "dotnet build backend/SupportDesk.slnx -v q -nologo && cd frontend && npm ci --no-audit --no-fund",
+  "postAttachCommand": "bash .devcontainer/start.sh",
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}
