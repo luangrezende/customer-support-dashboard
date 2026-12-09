@@ -98,7 +98,7 @@ Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details wi
 - `COMMENT_NOT_FOUND`
 - `TICKET_VERSION_CONFLICT` (with `currentVersion`, or `conflicts` for bulk)
 - `UNKNOWN_ACTOR` (the `X-Actor` header names nobody on the team)
-- `RATE_LIMITED` (Assist only, with a `Retry-After` header)
+- `RATE_LIMITED` (with a `Retry-After` header and `retryAfterSeconds`)
 - `INTERNAL_ERROR`
 - `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE` (unknown routes, wrong methods and bodies the API cannot read)
 
@@ -177,7 +177,7 @@ frontend/
   - Emails, phone numbers, card numbers, credentials and the customer name are masked before anything leaves the server. The masking is best effort, not anonymization.
   - The model has no tools and cannot change anything. Its output is checked against a schema and validated again on the server.
   - Any failure, refusal, timeout or invalid answer falls back to the rules engine.
-  - Model calls cost money, so the Assist endpoints are rate limited per client address (20 calls a minute by default) and answer `429` beyond that.
+  - Model calls cost money, so the Assist endpoints have their own, tighter limit per client address (20 calls a minute by default) on top of the API-wide one, and answer `429` beyond that.
 
 ## Extras beyond the brief, and why
 
@@ -206,8 +206,8 @@ Already in place:
   - Request bodies capped at 256 KB, no `Server` header, and problem details for every error, including unknown routes.
   - CORS allows the Vite dev server only in Development; in production the UI is served from the same origin.
 - **Compression:** Brotli or gzip for JSON, HTML, JavaScript and CSS.
-- **Health and configuration:** `GET /health` checks the database, and invalid Assist settings stop the API at start-up instead of failing on the first request.
-- **Cost control:** Assist is rate limited per client address.
+- **Health and configuration:** `GET /health` checks the database, and invalid Assist or rate limit settings stop the API at start-up instead of failing on the first request.
+- **Cost control and abuse protection:** every `/api` route is rate limited per client address, with reads (300 a minute) and writes (60 a minute) counted separately; `/health` and the UI are not limited. Assist has its own tighter limit (20 a minute). Over the limit the API answers `429` with a `Retry-After` header. Behind a proxy only the rightmost `X-Forwarded-For` entry, the one the platform edge appends, picks the client, so a client cannot choose its own budget.
 - **Resilience in the UI:** requests time out after 15 s (30 s for Assist) with a retryable error, and a team list that failed to load is retried on the next refresh.
 - **One container:** the root `Dockerfile` builds the UI and the API into one image. The API serves the UI from `wwwroot`, sends app routes such as `/tickets/42` to it, and caches the fingerprinted assets for a year. The image listens on `$PORT` (default 8080), keeps the SQLite file in `/data`, seeds sample tickets, refreshes them when they go stale (`Demo:RefreshAfterHours`) and runs Assist on the rules engine. The live demo runs this image on Railway.
 
@@ -262,6 +262,10 @@ Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with deve
 | `Assist:RateLimit:PermitLimit` | `20` | Assist calls allowed per client address in each window |
 | `Assist:RateLimit:WindowSeconds` | `60` | Length of the rate limit window |
 | `Assist:RateLimit:QueueLimit` | `0` | Calls queued once the limit is reached |
+| `RateLimiting:Reads:PermitLimit` | `300` | Reads (GET, HEAD, OPTIONS) allowed per client address in each window, for all of `/api` |
+| `RateLimiting:Reads:WindowSeconds` | `60` | Length of the read window |
+| `RateLimiting:Writes:PermitLimit` | `60` | Writes (POST, PUT, PATCH, DELETE) allowed per client address in each window |
+| `RateLimiting:Writes:WindowSeconds` | `60` | Length of the write window |
 | `ForwardedHeaders:KnownProxies` | none | Proxy addresses whose `X-Forwarded-*` headers are trusted outside Development |
 | `ForwardedHeaders:TrustAllProxies` | `false` | Trust `X-Forwarded-*` from any address, for a platform whose edge proxy is the only way in and has no fixed address (the container image sets it) |
 

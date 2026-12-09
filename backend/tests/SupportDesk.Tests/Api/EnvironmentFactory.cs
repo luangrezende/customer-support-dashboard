@@ -16,6 +16,7 @@ public sealed class EnvironmentFactory(string environment, IReadOnlyDictionary<s
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:SupportDesk", $"Data Source={_databasePath}");
         builder.UseSetting("Assist:Mode", "Rules");
+        ApiFactory.UnlimitedApi(builder);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
