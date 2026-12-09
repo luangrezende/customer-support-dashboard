@@ -69,6 +69,7 @@ function choose(value: T): void {
       v-show="open"
       :id="listId"
       ref="panel"
+      tabindex="-1"
       role="listbox"
       :aria-label="label"
       class="menu-panel min-w-full sm:min-w-48"

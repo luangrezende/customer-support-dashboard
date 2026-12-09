@@ -59,6 +59,7 @@ const SHORTCUTS = [
       v-show="open"
       :id="panelId"
       ref="panel"
+      tabindex="-1"
       role="dialog"
       aria-label="Shortcuts and refresh"
       class="z-30 w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-panel border border-line bg-surface p-3 shadow-overlay"

@@ -2,7 +2,8 @@ import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 /**
  * Open state for a trigger + panel pair: closes on an outside pointer, on focus leaving the
- * root, and on Esc (which returns focus to the trigger).
+ * root, and on Esc (which returns focus to the trigger). Panels carry tabindex="-1" so a press on
+ * their plain text keeps focus inside the root instead of moving it to a focusable ancestor.
  */
 export function usePopover(
   root: Ref<HTMLElement | null>,
