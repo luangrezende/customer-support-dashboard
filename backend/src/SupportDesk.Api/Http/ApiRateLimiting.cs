@@ -7,9 +7,10 @@ using SupportDesk.Application.Common;
 namespace SupportDesk.Api.Http;
 
 // Abuse protection for the whole API. The client address is HttpContext.Connection.RemoteIpAddress, which
-// UseForwardedHeaders has already replaced with the address the proxy saw. ForwardedHeadersOptions.ForwardLimit
-// stays at its default of 1, so only the rightmost X-Forwarded-For entry (appended by the platform edge) counts
-// and a client cannot pick its own partition by sending extra entries.
+// UseForwardedHeaders has already replaced with the address the edge proxy reported. ForwardLimit stays at its
+// default of 1, so only the rightmost entry of the client address header counts; where the edge does not append
+// to X-Forwarded-For, ForwardedHeaders:ForwardedForHeaderName points at the header it overwrites instead, so a
+// client cannot pick its own partition.
 internal static class ApiRateLimiting
 {
     private const string ApiPrefix = "/api";

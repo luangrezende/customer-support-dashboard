@@ -140,6 +140,32 @@ public sealed class RateLimitApiTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Behind_an_edge_that_sets_x_real_ip_a_forged_forwarded_for_does_not_change_the_budget()
+    {
+        using var factory = new EnvironmentFactory("Production", new Dictionary<string, string?>
+        {
+            ["ForwardedHeaders:TrustAllProxies"] = "true",
+            ["ForwardedHeaders:ForwardedForHeaderName"] = "X-Real-IP",
+            ["RateLimiting:Reads:PermitLimit"] = "2",
+        });
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = SecureHost });
+
+        // The edge overwrites X-Real-IP but passes the client's X-Forwarded-For through, so only X-Real-IP may count.
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync("198.51.100.7", "203.0.113.9")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync("198.51.100.7", "203.0.113.10")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await GetAsync("198.51.100.7", "203.0.113.11")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync("198.51.100.8", "203.0.113.9")).StatusCode);
+
+        Task<HttpResponseMessage> GetAsync(string realIp, string forgedForwardedFor)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, "/api/tickets");
+            request.Headers.Add("X-Real-IP", realIp);
+            request.Headers.Add("X-Forwarded-For", forgedForwardedFor);
+            return client.SendAsync(request);
+        }
+    }
+
     [Theory]
     [InlineData("RateLimiting:Reads:PermitLimit", "0")]
     [InlineData("RateLimiting:Reads:WindowSeconds", "0")]

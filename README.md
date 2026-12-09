@@ -207,7 +207,7 @@ Already in place:
   - CORS allows the Vite dev server only in Development; in production the UI is served from the same origin.
 - **Compression:** Brotli or gzip for JSON, HTML, JavaScript and CSS.
 - **Health and configuration:** `GET /health` checks the database, and invalid Assist or rate limit settings stop the API at start-up instead of failing on the first request.
-- **Cost control and abuse protection:** every `/api` route is rate limited per client address, with reads (300 a minute) and writes (60 a minute) counted separately; `/health` and the UI are not limited. Assist has its own tighter limit (20 a minute). Over the limit the API answers `429` with a `Retry-After` header. Behind a proxy only the rightmost `X-Forwarded-For` entry, the one the platform edge appends, picks the client, so a client cannot choose its own budget.
+- **Cost control and abuse protection:** every `/api` route is rate limited per client address, with reads (300 a minute) and writes (60 a minute) counted separately; `/health` and the UI are not limited. Assist has its own tighter limit (20 a minute). Over the limit the API answers `429` with a `Retry-After` header. Behind a proxy the client address comes from the header the edge sets: the rightmost `X-Forwarded-For` entry by default, or `X-Real-IP` in the container image, because Railway's edge passes a client's own `X-Forwarded-For` through. A client cannot choose its own budget either way.
 - **Resilience in the UI:** requests time out after 15 s (30 s for Assist) with a retryable error, and a team list that failed to load is retried on the next refresh.
 - **One container:** the root `Dockerfile` builds the UI and the API into one image. The API serves the UI from `wwwroot`, sends app routes such as `/tickets/42` to it, and caches the fingerprinted assets for a year. The image listens on `$PORT` (default 8080), keeps the SQLite file in `/data`, seeds sample tickets, refreshes them when they go stale (`Demo:RefreshAfterHours`) and runs Assist on the rules engine. The live demo runs this image on Railway.
 
@@ -267,6 +267,7 @@ Configuration lives in `backend/src/SupportDesk.Api/appsettings.json`, with deve
 | `RateLimiting:Writes:PermitLimit` | `60` | Writes (POST, PUT, PATCH, DELETE) allowed per client address in each window |
 | `RateLimiting:Writes:WindowSeconds` | `60` | Length of the write window |
 | `ForwardedHeaders:KnownProxies` | none | Proxy addresses whose `X-Forwarded-*` headers are trusted outside Development |
+| `ForwardedHeaders:ForwardedForHeaderName` | `X-Forwarded-For` | Header that carries the client address; the container image uses `X-Real-IP`, which Railway's edge overwrites |
 | `ForwardedHeaders:TrustAllProxies` | `false` | Trust `X-Forwarded-*` from any address, for a platform whose edge proxy is the only way in and has no fixed address (the container image sets it) |
 
 ## License
