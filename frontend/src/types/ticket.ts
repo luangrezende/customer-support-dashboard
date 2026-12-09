@@ -130,6 +130,5 @@ export interface BulkUpdateResult {
 }
 
 export interface CreateCommentRequest {
-  author: string
   body: string
 }

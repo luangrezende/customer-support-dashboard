@@ -1,4 +1,4 @@
-import { createPinia, setActivePinia } from 'pinia'
+﻿import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultQuery } from '@/lib/ticketQuery'
 import { deferred, json, makeDetail, makeSummary, page, problem, recorded } from '@/test/fixtures'
@@ -178,7 +178,7 @@ describe('ticket detail store', () => {
     expect(useToastStore().toasts).toEqual([])
   })
 
-  it('appends a posted comment as the current user and clears the draft', async () => {
+  it('appends a posted comment, sending only its body, and clears the draft', async () => {
     const detail = useTicketDetailStore()
     detail.commentDraft = 'Looking into it'
     fetchMock
@@ -189,7 +189,7 @@ describe('ticket detail store', () => {
 
     await detail.addComment(detail.commentDraft)
 
-    expect(recorded(fetchMock.mock.calls[0]!).body).toEqual({ author: 'Support Manager', body: 'Looking into it' })
+    expect(recorded(fetchMock.mock.calls[0]!).body).toEqual({ body: 'Looking into it' })
     expect(detail.ticket?.comments.map((comment) => comment.id)).toEqual([7])
     expect(detail.commentDraft).toBe('')
   })

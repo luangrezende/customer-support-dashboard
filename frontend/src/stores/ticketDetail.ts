@@ -4,7 +4,6 @@ import { ApiError, asApiError, isAbortError, userMessage } from '@/api/http'
 import { ticketsApi } from '@/api/tickets'
 import { ticketNumber } from '@/lib/ticketMeta'
 import type { TicketChanges, TicketDetail } from '@/types/ticket'
-import { useSessionStore } from './session'
 import { createLatestRequest, useTicketsStore, type LoadStatus } from './tickets'
 import { useToastStore } from './toasts'
 
@@ -25,7 +24,6 @@ export type SaveResult = { ok: true } | { ok: false; error: ApiError }
 export const useTicketDetailStore = defineStore('ticketDetail', () => {
   const tickets = useTicketsStore()
   const toasts = useToastStore()
-  const session = useSessionStore()
 
   const ticketId = ref<number | null>(null)
   const confirmed = ref<TicketDetail | null>(null)
@@ -199,7 +197,7 @@ export const useTicketDetailStore = defineStore('ticketDetail', () => {
     if (id === null || !text || commentSaving.value) return false
     commentSaving.value = true
     try {
-      const comment = await ticketsApi.addComment(id, { author: session.currentUser, body: text })
+      const comment = await ticketsApi.addComment(id, { body: text })
       if (ticketId.value === id && confirmed.value) {
         confirmed.value = { ...confirmed.value, comments: [...confirmed.value.comments, comment] }
         commentDraft.value = ''
