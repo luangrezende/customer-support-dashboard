@@ -5,8 +5,8 @@ test.describe('new ticket', () => {
     const title = `Payment failed at checkout, urgent ${uniqueToken()}`
 
     await page.goto('/')
-    await page.getByRole('button', { name: 'New ticket' }).click()
-    const dialog = page.getByRole('dialog', { name: 'New ticket' })
+    await page.getByRole('button', { name: 'New ticket', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'New ticket', exact: true })
     await dialog.getByLabel('Title').fill(title)
     await dialog.getByLabel('Description').fill('The customer was charged twice and cannot finish the payment.')
     await dialog.getByLabel('Customer email').fill('buyer@example.com')
@@ -38,8 +38,8 @@ test.describe('new ticket', () => {
 
   test('shows a field error for an empty title', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'New ticket' }).click()
-    const dialog = page.getByRole('dialog', { name: 'New ticket' })
+    await page.getByRole('button', { name: 'New ticket', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'New ticket', exact: true })
 
     await dialog.getByRole('button', { name: 'Create ticket' }).click()
 

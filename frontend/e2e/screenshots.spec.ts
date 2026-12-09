@@ -41,8 +41,8 @@ test.describe('README screenshots', () => {
 
   test('new ticket with triage suggestion', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'New ticket' }).click()
-    const dialog = page.getByRole('dialog', { name: 'New ticket' })
+    await page.getByRole('button', { name: 'New ticket', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'New ticket', exact: true })
     await dialog.getByLabel('Title').fill('Charged twice for the Team plan')
     await dialog.getByLabel('Description').fill('We were charged twice on the 1st. Please refund the duplicate payment as soon as possible, this is urgent.')
     await dialog.getByLabel('Customer name').fill('Priya Nair')

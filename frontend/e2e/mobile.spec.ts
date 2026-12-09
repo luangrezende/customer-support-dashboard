@@ -31,8 +31,8 @@ test.describe('mobile', () => {
 
   test('validates the new ticket form on a small screen', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'New ticket' }).click()
-    const dialog = page.getByRole('dialog', { name: 'New ticket' })
+    await page.getByRole('button', { name: 'New ticket', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'New ticket', exact: true })
 
     await dialog.getByRole('button', { name: 'Create ticket' }).click()
 
