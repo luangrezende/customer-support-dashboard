@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string">
 import { computed, useId, useTemplateRef } from 'vue'
-import { moveFocus, usePopover } from '@/composables/usePopover'
+import { moveFocus, panelPosition, usePopover } from '@/composables/usePopover'
 import DropdownTrigger from './DropdownTrigger.vue'
 
 const props = defineProps<{
@@ -15,16 +15,17 @@ const trigger = useTemplateRef<InstanceType<typeof DropdownTrigger>>('trigger')
 const panel = useTemplateRef<HTMLElement>('panel')
 const panelId = useId()
 
-const { open, onFocusOut, onEscape } = usePopover(
+const { open, onFocusOut, onEscape, onTriggerKeydown } = usePopover(
   root,
   () => trigger.value?.$el ?? null,
   () => panel.value?.querySelector<HTMLInputElement>('input')?.focus(),
 )
 
-const summary = computed(() => {
-  if (model.value.length === 0) return props.label
+/** The field name stays on the trigger so "Open" is never ambiguous; several values collapse to a count. */
+const value = computed(() => {
+  if (model.value.length === 0) return null
   if (model.value.length === 1) return props.options.find((option) => option.value === model.value[0])?.label
-  return `${props.label} · ${model.value.length}`
+  return String(model.value.length)
 })
 
 function toggle(value: T, checked: boolean): void {
@@ -33,19 +34,13 @@ function toggle(value: T, checked: boolean): void {
   else next.delete(value)
   model.value = props.options.map((option) => option.value).filter((candidate) => next.has(candidate))
 }
-
-function onTriggerKeydown(event: KeyboardEvent): void {
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    open.value = true
-  }
-}
 </script>
 
 <template>
   <div ref="root" class="relative" @keydown.esc="onEscape" @focusout="onFocusOut">
     <DropdownTrigger
       ref="trigger"
+      filter
       :active="model.length > 0"
       :aria-expanded="open"
       :aria-controls="panelId"
@@ -53,24 +48,21 @@ function onTriggerKeydown(event: KeyboardEvent): void {
       @click="open = !open"
       @keydown="onTriggerKeydown"
     >
-      {{ summary }}
+      {{ label }}<template v-if="value">: <span class="font-medium">{{ value }}</span></template>
     </DropdownTrigger>
     <fieldset
       v-show="open"
       :id="panelId"
       ref="panel"
-      class="absolute left-0 z-20 mt-1 min-w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg"
+      class="menu-panel"
+      :class="panelPosition()"
       @keydown="moveFocus(panel, $event, 'input')"
     >
       <legend class="sr-only">{{ label }}</legend>
-      <label
-        v-for="option in options"
-        :key="option.value"
-        class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded px-2.5 text-sm text-slate-800 hover:bg-slate-50 has-focus-visible:bg-indigo-50 sm:min-h-9"
-      >
+      <label v-for="option in options" :key="option.value" class="menu-item gap-2.5">
         <input
           type="checkbox"
-          class="size-4 accent-indigo-600"
+          class="size-4 accent-accent"
           :checked="model.includes(option.value)"
           @change="toggle(option.value, ($event.target as HTMLInputElement).checked)"
         />

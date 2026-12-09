@@ -93,9 +93,8 @@ export function drawer(page: Page): Locator {
 }
 
 export function toast(page: Page, text: string | RegExp): Locator {
-  // Error toasts carry role=alert and the others role=status, so both are matched.
-  const region = page.getByRole('region', { name: 'Notifications' })
-  return region.getByRole('status').or(region.getByRole('alert')).filter({ hasText: text })
+  // The visible toast; announcements go through separate sr-only live regions.
+  return page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: text })
 }
 
 /** The amber banner shown when the open ticket changed on the server. */

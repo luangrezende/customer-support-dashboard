@@ -7,19 +7,10 @@ defineProps<{ source: AssistSource }>()
 
 <template>
   <span
-    v-if="source === 'model'"
-    class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800"
-    title="Answered by the language model"
+    class="inline-flex items-center gap-1 text-label text-ink-subtle"
+    :title="source === 'model' ? 'Answered by the language model' : 'Answered by the built-in rules'"
   >
-    <Sparkles class="size-3.5" aria-hidden="true" />
-    Model
-  </span>
-  <span
-    v-else
-    class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-    title="Answered by the built-in rules"
-  >
-    <ListChecks class="size-3.5" aria-hidden="true" />
-    Rules
+    <component :is="source === 'model' ? Sparkles : ListChecks" class="size-3.5 text-ink-faint" aria-hidden="true" />
+    {{ source === 'model' ? 'Model' : 'Rules' }}
   </span>
 </template>
