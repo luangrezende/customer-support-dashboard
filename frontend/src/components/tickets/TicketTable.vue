@@ -158,7 +158,7 @@ function onRowClick(id: number, event: MouseEvent): void {
         <td class="min-w-0 px-3">
           <button
             type="button"
-            class="block max-w-full truncate rounded-[0.25rem] text-left font-medium text-ink hover:underline pointer-coarse:min-h-8"
+            class="block max-w-full truncate rounded-[0.25rem] text-left font-medium text-ink hover:underline pointer-coarse:min-h-11"
             :title="ticket.title"
             :data-ticket-title="ticket.id"
             :aria-current="ticket.id === openId ? 'true' : undefined"

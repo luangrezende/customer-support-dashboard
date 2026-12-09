@@ -23,6 +23,12 @@ function mountTable(overrides: Partial<InstanceType<typeof TicketTable>['$props'
 }
 
 describe('TicketTable', () => {
+  it('gives the title button a 44 px target on coarse pointers', () => {
+    const title = mountTable().get('[data-ticket-title="1001"]')
+
+    expect(title.classes()).toContain('pointer-coarse:min-h-11')
+  })
+
   it('renders status and priority as text, not colour alone', () => {
     const rows = mountTable().findAll('tbody tr')
 
