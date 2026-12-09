@@ -26,9 +26,8 @@ public static class DependencyInjection
             options.UseSqlite(ResolveConnectionString(configuration, contentRootPath)));
         services.AddScoped<ITicketRepository, TicketRepository>();
         services.AddSingleton<ITeamDirectory, MockTeamDirectory>();
-        services.AddSingleton<IAssistant, RulesAssistant>();
 
-        return services;
+        return services.AddAssist(configuration);
     }
 
     // A relative database path is anchored to the content root, so the file does not depend on the launch directory.
