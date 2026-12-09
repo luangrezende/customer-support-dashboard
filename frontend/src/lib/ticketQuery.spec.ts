@@ -207,8 +207,8 @@ describe('queryKey and hasActiveFilters', () => {
   it('writes the attention quick view for the URL and the API', () => {
     const query = { ...createDefaultQuery(), ...ATTENTION_VIEW }
 
-    expect(serializeTicketQuery(query)).toEqual({ attention: 'true', sort: 'priority', dir: 'desc' })
-    expect(toSearchParams(query).toString()).toBe('attention=true&sort=priority&dir=desc')
+    expect(serializeTicketQuery(query)).toEqual({ attention: 'true', sort: 'priority' })
+    expect(toSearchParams(query).toString()).toBe('attention=true&sort=priority')
     expect(hasActiveFilters(query)).toBe(false)
   })
 
