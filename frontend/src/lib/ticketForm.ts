@@ -1,3 +1,5 @@
+import type { TicketCategory, TicketPriority } from '@/types/ticket'
+
 export interface TicketFormValues {
   title: string
   description: string
@@ -6,7 +8,32 @@ export interface TicketFormValues {
 }
 
 export type TicketFormField = keyof TicketFormValues
-export type FieldErrors = Partial<Record<TicketFormField, string>>
+/** `customer` is the name-or-email rule, which belongs to the pair rather than to either field. */
+export type FieldErrors = Partial<Record<TicketFormField | 'customer', string>>
+
+export interface NewTicketFormValues extends TicketFormValues {
+  priority: TicketPriority
+  category: TicketCategory
+  /** Empty means unassigned. */
+  assignee: string
+}
+
+export function blankForm(): NewTicketFormValues {
+  return {
+    title: '',
+    description: '',
+    customerName: '',
+    customerEmail: '',
+    priority: 'Medium',
+    category: 'General',
+    assignee: '',
+  }
+}
+
+export function isBlankForm(values: NewTicketFormValues): boolean {
+  const blank = blankForm()
+  return (Object.keys(blank) as (keyof NewTicketFormValues)[]).every((key) => values[key].trim() === blank[key])
+}
 
 export const TICKET_LIMITS = {
   titleMin: 3,
@@ -47,9 +74,8 @@ export function validateTicketForm(values: TicketFormValues, { requireContact = 
 
   if (email && (!EMAIL.test(email) || email.length > TICKET_LIMITS.customerEmailMax)) {
     errors.customerEmail = 'Enter a valid email address.'
-  } else if (requireContact && !name && !email) {
-    errors.customerEmail = CONTACT_REQUIRED
   }
+  if (requireContact && !name && !email) errors.customer = CONTACT_REQUIRED
 
   return errors
 }
@@ -79,7 +105,7 @@ export function clearedContactErrors(
 ): FieldErrors {
   const clearing = changes.customerName === null || changes.customerEmail === null
   if (!clearing || values.customerName.trim() || values.customerEmail.trim()) return {}
-  return { customerEmail: CONTACT_KEPT }
+  return { customer: CONTACT_KEPT }
 }
 
 export function trimValues(values: TicketFormValues): TicketFormValues {

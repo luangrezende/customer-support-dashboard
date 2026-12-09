@@ -38,7 +38,7 @@ describe('TicketEditForm', () => {
     const { wrapper } = mountForm()
     fetchMock.mockResolvedValueOnce(json(makeDetail({ customerName: null, version: 2 })))
 
-    await wrapper.find('input[autocomplete="off"]').setValue('')
+    await wrapper.find('fieldset input').setValue('')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
@@ -48,7 +48,7 @@ describe('TicketEditForm', () => {
 
   it('shows an inline error and sends nothing when both name and email are cleared', async () => {
     const { wrapper } = mountForm()
-    const [name, email] = wrapper.findAll('input[autocomplete="off"]')
+    const [name, email] = wrapper.findAll('fieldset input')
 
     await name!.setValue('')
     await email!.setValue('')
@@ -56,6 +56,10 @@ describe('TicketEditForm', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Keep a customer name or an email.')
+    const groupError = wrapper.find('fieldset p.text-breach').attributes('id')
+    expect(name!.attributes('aria-describedby')).toBe(groupError)
+    expect(email!.attributes('aria-describedby')).toBe(groupError)
+    expect(name!.attributes('aria-invalid')).toBe('true')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

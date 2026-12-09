@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { clearedContactErrors, fieldErrorsFromServer, formValuesFrom, validateTicketForm } from './ticketForm'
+import {
+  blankForm,
+  clearedContactErrors,
+  fieldErrorsFromServer,
+  formValuesFrom,
+  isBlankForm,
+  validateTicketForm,
+} from './ticketForm'
 
 const valid = {
   title: 'Invoice shows the wrong VAT',
@@ -19,7 +26,7 @@ describe('validateTicketForm', () => {
   })
 
   it('requires a customer name or email', () => {
-    expect(validateTicketForm({ ...valid, customerName: ' ' }).customerEmail).toBe('Add a customer name or email.')
+    expect(validateTicketForm({ ...valid, customerName: ' ' })).toEqual({ customer: 'Add a customer name or email.' })
   })
 
   it('can leave the name-or-email rule to the caller', () => {
@@ -56,14 +63,26 @@ describe('clearedContactErrors', () => {
 
   it('rejects clearing the last way to reach the customer', () => {
     expect(clearedContactErrors({ customerName: null }, { customerName: '', customerEmail: '' })).toEqual({
-      customerEmail: 'Keep a customer name or an email.',
+      customer: 'Keep a customer name or an email.',
     })
     expect(clearedContactErrors({ customerName: null, customerEmail: null }, { customerName: ' ', customerEmail: '' }))
-      .toHaveProperty('customerEmail', 'Keep a customer name or an email.')
+      .toHaveProperty('customer', 'Keep a customer name or an email.')
   })
 
   it('does not block an edit that clears nothing', () => {
     expect(clearedContactErrors({ customerName: 'Ana' }, { customerName: 'Ana', customerEmail: '' })).toEqual({})
     expect(clearedContactErrors({}, { customerName: '', customerEmail: '' })).toEqual({})
+  })
+})
+
+describe('blankForm', () => {
+  it('starts every new ticket from the same defaults and spots any change', () => {
+    const form = blankForm()
+
+    expect(form).toMatchObject({ title: '', priority: 'Medium', category: 'General', assignee: '' })
+    expect(isBlankForm(form)).toBe(true)
+    expect(isBlankForm({ ...form, title: '  ' })).toBe(true)
+    expect(isBlankForm({ ...form, priority: 'High' })).toBe(false)
+    expect(blankForm()).not.toBe(form)
   })
 })
